@@ -2,6 +2,7 @@ import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { SupabaseAuthVerifier, TestAuthVerifier } from "./auth";
 import { ClaudeCoach, FakeCoach, type Coach } from "./coach";
+import { GeminiCoach } from "./gemini-coach";
 import { createGameService, type GameService } from "./game-service";
 import { MemoryRepository } from "./memory-repository";
 import { SupabaseBroadcaster, SupabaseRepository } from "./supabase-repository";
@@ -30,8 +31,14 @@ export function getService(): GameService {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  const claude: Coach | null = apiKey ? new ClaudeCoach(apiKey) : null;
+  // AI coach: Gemini if GEMINI_API_KEY is set, otherwise Claude if ANTHROPIC_API_KEY is set.
+  const geminiKey = process.env.GEMINI_API_KEY;
+  const anthropicKey = process.env.ANTHROPIC_API_KEY;
+  const claude: Coach | null = geminiKey
+    ? new GeminiCoach(geminiKey, process.env.GEMINI_MODEL || undefined)
+    : anthropicKey
+      ? new ClaudeCoach(anthropicKey)
+      : null;
 
   if (process.env.CHESS_BACKEND === "memory") {
     if (process.env.VERCEL) throw new ConfigError("The in-memory backend cannot be used on Vercel.");

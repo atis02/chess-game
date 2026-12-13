@@ -32,7 +32,7 @@ export class CoachUnavailableError extends Error {
   }
 }
 
-const ReportSchema = z.object({
+export const ReportSchema = z.object({
   summary: z.string().describe("2-4 sentences: how the game went for the player and why it ended this way."),
   opening: z.string().describe("1-3 sentences on how the player handled the opening and what to aim for next time."),
   mistakes: z
@@ -54,7 +54,7 @@ const ReportSchema = z.object({
     .describe("Earlier lessons the player broke again in this game (quote them briefly). Empty if none or no earlier lessons."),
 });
 
-const SYSTEM = `Ты — дружелюбный шахматный тренер. Ты разбираешь только что сыгранную партию для одного игрока (любителя) и пишешь отчёт по-русски.
+export const COACH_SYSTEM = `Ты — дружелюбный шахматный тренер. Ты разбираешь только что сыгранную партию для одного игрока (любителя) и пишешь отчёт по-русски.
 
 Как писать:
 - Обращайся к игроку на «ты», тепло, но честно.
@@ -139,7 +139,7 @@ export class ClaudeCoach implements Coach {
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
         output_config: { effort: "medium", format: betaZodOutputFormat(ReportSchema) },
-        system: SYSTEM,
+        system: COACH_SYSTEM,
         messages: [{ role: "user", content: buildCoachPrompt(input) }],
       });
       if (message.stop_reason === "refusal" || !message.parsed_output) {

@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
+    "@google/genai": "^3.9.0",
     "@supabase/supabase-js": "^2.120.0",
     "chess.js": "^1.4.0",
     "class-variance-authority": "^0.7.1",

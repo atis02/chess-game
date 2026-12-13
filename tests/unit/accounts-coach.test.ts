@@ -245,3 +245,46 @@ describe("AI coach", () => {
     expect(s.lessons).toHaveLength(6);
   });
 });
+
+describe("Gemini coach", () => {
+  const input = (): CoachInput => ({
+    you: "w",
+    yourName: "Атамырат",
+    opponentName: "Devlet",
+    result: "0-1",
+    termination: "Мат — победа чёрных",
+    timeControl: "без лимита",
+    pgnMoves: "1. f3 e5 2. g4 Qh4#",
+    review: reviewGame(FOOLS_MATE, evalsFor(FOOLS_MATE)),
+    previousLessons: [],
+  });
+  const good: CoachReport = {
+    summary: "s",
+    opening: "o",
+    mistakes: [{ ply: 3, title: "t", explanation: "e", better: "b" }],
+    strengths: [],
+    lessons: ["l"],
+    repeated: [],
+  };
+
+  it("sends the prompt with a JSON schema and validates the answer", async () => {
+    let seen: { prompt: string; schema: unknown } | null = null;
+    const { GeminiCoach } = await import("@/lib/server/gemini-coach");
+    const coach = new GeminiCoach("k", "gemini-test", async (prompt, _system, schema) => {
+      seen = { prompt, schema };
+      return JSON.stringify(good);
+    });
+    expect(await coach.review(input())).toEqual(good);
+    expect(seen!.prompt).toContain("g4");
+    expect(JSON.stringify(seen!.schema)).toContain("lessons");
+    expect(JSON.stringify(seen!.schema)).not.toContain("$schema");
+  });
+
+  it("turns broken answers into a friendly error", async () => {
+    const { GeminiCoach } = await import("@/lib/server/gemini-coach");
+    const notJson = new GeminiCoach("k", "m", async () => "oops");
+    await expect(notJson.review(input())).rejects.toThrow("непонятный");
+    const partial = new GeminiCoach("k", "m", async () => JSON.stringify({ summary: "x" }));
+    await expect(partial.review(input())).rejects.toThrow("неполный");
+  });
+});

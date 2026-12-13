@@ -84,9 +84,14 @@ The clock settings are Unlimited, 1+0, 3+0, 3+2, 5+0, 10+0 and 15+10.
 
 ### AI coach (optional)
 
-After a game, **Разбор → Анализ компьютера** runs Stockfish 19 (lite, WebAssembly) in the browser — no server cost. **Получить разбор от ИИ-тренера** then sends the engine's numbers to the server, which re-derives every verdict and asks Claude (`claude-opus-5-5`) for a report in Russian: where you went wrong, what was better, what went well, and 3–5 lessons. The coach also sees the lessons from your previous reviews and points out mistakes you repeated. Reports are saved (one per game and side), so each costs one API call; the History page shows the latest lessons under **Работа над ошибками**.
+After a game, **Разбор → Анализ компьютера** runs Stockfish 19 (lite, WebAssembly) in the browser — no server cost. **Получить разбор от ИИ-тренера** then sends the engine's numbers to the server, which re-derives every verdict and asks the AI (Gemini or Claude) for a report in Russian: where you went wrong, what was better, what went well, and 3–5 lessons. The coach also sees the lessons from your previous reviews and points out mistakes you repeated. Reports are saved (one per game and side), so each costs one API call; the History page shows the latest lessons under **Работа над ошибками**.
 
-Set `ANTHROPIC_API_KEY` (create one at <https://console.anthropic.com>) on the server — in `.env.local` and in Vercel. Without it, the engine analysis still works and the coach button explains that it is not configured. The key is server-only.
+Set **one** key on the server — in `.env.local` and in Vercel:
+
+- `GEMINI_API_KEY` — Google Gemini; get a key at <https://aistudio.google.com/apikey> (a Gemini app subscription does not include API access, but AI Studio has a free tier). Optional `GEMINI_MODEL`, default `gemini-flash-latest`.
+- or `ANTHROPIC_API_KEY` — Claude (`claude-opus-5-5`), from <https://console.anthropic.com>.
+
+If both are set, Gemini is used. Without any, the engine analysis still works and the coach button explains that it is not configured. Keys are server-only.
 
 ## 2. Run locally
 

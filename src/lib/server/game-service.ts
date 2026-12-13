@@ -836,7 +836,7 @@ export function createGameService({ repo, broadcaster, now = Date.now, auth = nu
     if (cached) return cached;
     if (row.status !== "finished") throw new GameError("not_finished", "Разбор доступен после окончания партии.", 409);
     if (!coach) {
-      throw new GameError("coach_disabled", "ИИ-тренер не настроен: на сервере нет ключа ANTHROPIC_API_KEY.", 503);
+      throw new GameError("coach_disabled", "ИИ-тренер не настроен: на сервере нет ключа GEMINI_API_KEY (или ANTHROPIC_API_KEY).", 503);
     }
     const moves = await repo.listMoves(row.id);
     if (moves.length < 2) throw new GameError("too_short", "В партии слишком мало ходов для разбора.", 409);

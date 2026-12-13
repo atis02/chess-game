@@ -500,7 +500,7 @@ function CoachPanel(props: {
         <p className="text-sm text-muted-foreground">Разбор от тренера доступен для завершённых партий хотя бы из пары ходов.</p>
       ) : coach && !coach.available ? (
         <p className="text-sm text-muted-foreground">
-          ИИ-тренер ещё не подключён на сервере (нужен ключ ANTHROPIC_API_KEY). Анализ компьютера при этом работает.
+          ИИ-тренер ещё не подключён на сервере (нужен ключ GEMINI_API_KEY). Анализ компьютера при этом работает.
         </p>
       ) : (
         <>
