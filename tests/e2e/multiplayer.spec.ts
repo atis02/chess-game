@@ -208,3 +208,31 @@ test("mobile: the page does not scroll when moves are played", async ({ browser 
     expect(await scrollY()).toBe(0);
   }
 });
+
+test("engine analysis, AI coach review, head-to-head score and lessons in history", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { host, guest } = await startPair(browser);
+  // Fool's mate: the host (White) blunders with g4 and is mated.
+  await play([host, guest], [["f2", "f3"], ["e7", "e5"], ["g2", "g4"], ["d8", "h4"]]);
+  await expect(tid(host, "game-over")).toContainText("Вы проиграли");
+
+  await host.goto(host.url().replace(/#.*$/, "") + "/analysis");
+  await tid(host, "run-engine").click();
+  await expect(tid(host, "accuracy-w")).toBeVisible({ timeout: 120_000 });
+  await expect(tid(host, "move-list")).toContainText("g4??");
+  await host.getByRole("button", { name: /g4/ }).click();
+  await expect(tid(host, "move-verdict")).toContainText("Зевок");
+
+  await tid(host, "ask-coach").click();
+  await expect(tid(host, "coach-report")).toContainText("Тестовый разбор партии против Гость");
+  await expect(tid(host, "coach-report")).toContainText("Запомни на следующие партии");
+  // The report is saved: it is there again after a reload, without asking.
+  await host.reload();
+  await expect(tid(host, "coach-report")).toBeVisible();
+
+  await host.goto("/history");
+  await expect(tid(host, "h2h-score").first()).toHaveText(/0\s*:\s*1/);
+  await expect(tid(host, "h2h-draws").first()).toContainText("ничьих: 0");
+  await expect(tid(host, "lessons")).toContainText("Перед каждым ходом проверяй");
+  await expect(tid(host, "account-banner")).toBeVisible();
+});

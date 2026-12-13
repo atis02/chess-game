@@ -16,6 +16,8 @@ export interface BoardProps {
   onMove?: (from: string, to: string, promotion?: string) => boolean;
   /** Perspective ("3D") board instead of the flat one. */
   view3d?: boolean;
+  /** Arrows to draw (e.g. the engine's best move). */
+  arrows?: { from: string; to: string; color?: string }[];
   id?: string;
   className?: string;
 }
@@ -92,6 +94,7 @@ export function Board({
   lastMove,
   onMove,
   view3d = false,
+  arrows,
   id = "board",
   className,
 }: BoardProps) {
@@ -204,6 +207,9 @@ export function Board({
         allowDragging: canMove && !view3d,
         allowAutoScroll: false,
         allowDrawingArrows: !view3d,
+        ...(arrows?.length
+          ? { arrows: arrows.map((a) => ({ startSquare: a.from, endSquare: a.to, color: a.color ?? "rgba(21, 120, 27, 0.8)" })) }
+          : {}),
         animationDurationInMs: 180,
         squareStyles,
         darkSquareStyle: { backgroundColor: view3d ? "#7a5a3a" : "var(--board-dark)" },

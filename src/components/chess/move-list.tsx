@@ -9,6 +9,8 @@ interface MoveListProps {
   activePly?: number;
   onSelect?: (ply: number) => void;
   pendingSan?: string | null;
+  /** Optional per-ply annotation ("?!", "?", "??") with a colour class. */
+  marks?: ({ text: string; className: string } | null)[];
   className?: string;
 }
 
@@ -29,7 +31,7 @@ function scrollWithin(container: HTMLElement, child: HTMLElement, axis: "x" | "y
 }
 
 /** Two-column SAN move list, Lichess style. */
-export function MoveList({ moves, activePly, onSelect, pendingSan, className }: MoveListProps) {
+export function MoveList({ moves, activePly, onSelect, pendingSan, marks, className }: MoveListProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const all = pendingSan ? [...moves.map((m) => m.san), pendingSan] : moves.map((m) => m.san);
   const active = activePly ?? all.length - 1;
@@ -68,6 +70,7 @@ export function MoveList({ moves, activePly, onSelect, pendingSan, className }: 
         )}
       >
         {san}
+        {marks?.[ply] && <span className={cn("ml-1 font-bold", marks[ply]!.className)}>{marks[ply]!.text}</span>}
       </button>
     );
   };

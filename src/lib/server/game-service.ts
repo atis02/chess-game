@@ -8,6 +8,7 @@ import {
   remainingMs,
   replay,
   START_FEN,
+  terminationText,
   timeoutEnd,
   winFor,
   type ClockState,
@@ -16,15 +17,21 @@ import {
   type ReplayResult,
 } from "@/lib/chess/rules";
 import { getTimeControl, type TimeControlId } from "@/lib/chess/time-control";
+import { reviewGame, type PositionEval } from "@/lib/chess/review";
 import type {
   GameAction,
+  CoachReport,
   HistoryGame,
-  HistoryStats,
+  HistoryResponse,
+  OpponentStats,
+  StoredCoachReport,
   InvitePreview,
   PlayerGameView,
   PublicGameState,
 } from "@/lib/game/types";
-import type { Broadcaster, GamePatch, GameRepository, GameRow, MoveRow, NewMove, ProfileRow } from "./repository";
+import type { Broadcaster, GamePatch, GameRepository, GameRow, MoveRow, NewMove, ProfileRow, ReviewRow } from "./repository";
+import type { AuthVerifier } from "./auth";
+import { CoachUnavailableError, sanitizeReport, type Coach } from "./coach";
 import { generateToken, hashesEqual, hashToken, TOKEN_PATTERN } from "./tokens";
 
 export class GameError extends Error {
@@ -43,6 +50,10 @@ export interface ServiceDeps {
   repo: GameRepository;
   broadcaster: Broadcaster;
   now?: () => number;
+  /** Verifies email-account sessions; absent = accounts disabled. */
+  auth?: AuthVerifier | null;
+  /** AI coach; absent = AI reviews disabled (engine analysis still works). */
+  coach?: Coach | null;
 }
 
 export interface RateLimitPolicy {
@@ -56,6 +67,8 @@ export const RATE_LIMITS = {
   move: { limit: 240, windowSeconds: 60 },
   action: { limit: 60, windowSeconds: 60 },
   read: { limit: 300, windowSeconds: 60 },
+  account: { limit: 30, windowSeconds: 600 },
+  coach: { limit: 12, windowSeconds: 3600 },
 } satisfies Record<string, RateLimitPolicy>;
 
 const MAX_COMMIT_ATTEMPTS = 4;
@@ -69,7 +82,7 @@ export interface SeatGrant {
   profileKey?: string;
 }
 
-export function createGameService({ repo, broadcaster, now = Date.now }: ServiceDeps) {
+export function createGameService({ repo, broadcaster, now = Date.now, auth = null, coach = null }: ServiceDeps) {
   // ------------------------------------------------------------ helpers
 
   async function rateLimit(kind: keyof typeof RATE_LIMITS, clientKey: string | null) {
@@ -105,6 +118,15 @@ export function createGameService({ repo, broadcaster, now = Date.now }: Service
     if (profile) {
       if (profile.id === row.white_profile_id) return "w";
       if (profile.id === row.black_profile_id) return "b";
+      // Signed in with an email account: any browser linked to the same account
+      // may open the seats the account's other browsers hold.
+      if (profile.user_id) {
+        const seatIds = [row.white_profile_id, row.black_profile_id].filter((x): x is string => !!x);
+        const seats = await repo.getProfiles(seatIds);
+        for (const seat of seats) {
+          if (seat.user_id === profile.user_id) return seat.id === row.white_profile_id ? "w" : "b";
+        }
+      }
     }
     return null;
   }
@@ -643,15 +665,34 @@ export function createGameService({ repo, broadcaster, now = Date.now }: Service
     throw new GameError("conflict", "Сервер был занят. Попробуйте ещё раз.", 409);
   }
 
-  async function history(profileKey: string, clientKey: string | null): Promise<{ games: HistoryGame[]; stats: HistoryStats }> {
+  /** Every profile that shares this browser's history (all browsers of its account). */
+  async function profilesOf(profile: ProfileRow): Promise<ProfileRow[]> {
+    if (!profile.user_id) return [profile];
+    const linked = await repo.listProfilesForUser(profile.user_id);
+    return linked.some((p) => p.id === profile.id) ? linked : [profile, ...linked];
+  }
+
+  async function history(profileKey: string, clientKey: string | null): Promise<HistoryResponse> {
     await rateLimit("read", clientKey);
-    const empty = { games: [], stats: { total: 0, wins: 0, losses: 0, draws: 0, winRate: 0 } };
+    const empty: HistoryResponse = {
+      games: [],
+      stats: { total: 0, wins: 0, losses: 0, draws: 0, winRate: 0 },
+      opponents: [],
+      lessons: [],
+      account: false,
+    };
     if (!TOKEN_PATTERN.test(profileKey)) return empty;
     const profile = await repo.findProfileByHash(hashToken(profileKey));
     if (!profile) return empty;
-    const rows = await repo.listGamesForProfile(profile.id, 200);
+    const mine = await profilesOf(profile);
+    const myIds = new Set(mine.map((p) => p.id));
+    const rows = await repo.listGamesForProfiles([...myIds], 300);
+
+    const opponentIdOf = (r: GameRow, you: Color) => (you === "w" ? r.black_profile_id : r.white_profile_id);
+    const youIn = (r: GameRow): Color => (r.white_profile_id && myIds.has(r.white_profile_id) ? "w" : "b");
+
     const games: HistoryGame[] = rows.map((r) => {
-      const you: Color = r.white_profile_id === profile.id ? "w" : "b";
+      const you = youIn(r);
       return {
         id: r.id,
         createdAt: r.created_at,
@@ -672,6 +713,44 @@ export function createGameService({ repo, broadcaster, now = Date.now }: Service
     const wins = finished.filter((g) => g.result === winFor(g.you)).length;
     const draws = finished.filter((g) => g.result === "1/2-1/2").length;
     const losses = finished.length - wins - draws;
+
+    // Head-to-head: group finished games by the opponent's account (or browser).
+    const oppIds = [...new Set(rows.map((r) => opponentIdOf(r, youIn(r))).filter((x): x is string => !!x && !myIds.has(x)))];
+    const oppProfiles = new Map((await repo.getProfiles(oppIds)).map((p) => [p.id, p]));
+    const byOpponent = new Map<string, OpponentStats>();
+    for (const r of rows) {
+      if (r.status !== "finished" || !r.result) continue;
+      const you = youIn(r);
+      const oppId = opponentIdOf(r, you);
+      if (!oppId || myIds.has(oppId)) continue;
+      const opp = oppProfiles.get(oppId);
+      const key = hashToken(`opp:${opp?.user_id ?? oppId}`).slice(0, 16);
+      const name = (you === "w" ? r.black_player_name : r.white_player_name) ?? "Соперник";
+      const s = byOpponent.get(key) ?? { key, name, games: 0, wins: 0, losses: 0, draws: 0, lastPlayedAt: r.created_at };
+      s.games++;
+      if (r.result === "1/2-1/2") s.draws++;
+      else if (r.result === winFor(you)) s.wins++;
+      else s.losses++;
+      // rows are newest first: keep the most recent name and date
+      if (r.created_at >= s.lastPlayedAt) {
+        s.lastPlayedAt = r.created_at;
+        s.name = name;
+      }
+      byOpponent.set(key, s);
+    }
+
+    const reviews = await repo.listReviewsForProfiles([...myIds], 8);
+    const gameById = new Map(games.map((g) => [g.id, g]));
+    const lessons = reviews
+      .map((rv) => ({ rv, report: parseReport(rv) }))
+      .filter((x): x is { rv: ReviewRow; report: CoachReport } => !!x.report && x.report.lessons.length > 0)
+      .map(({ rv, report }) => ({
+        gameId: rv.game_id,
+        createdAt: rv.created_at,
+        opponentName: gameById.get(rv.game_id)?.opponentName ?? null,
+        lessons: report.lessons,
+      }));
+
     return {
       games,
       stats: {
@@ -681,10 +760,153 @@ export function createGameService({ repo, broadcaster, now = Date.now }: Service
         draws,
         winRate: finished.length ? Math.round((wins / finished.length) * 1000) / 10 : 0,
       },
+      opponents: [...byOpponent.values()].sort((a, b) => b.games - a.games || b.lastPlayedAt.localeCompare(a.lastPlayedAt)),
+      lessons,
+      account: !!profile.user_id,
     };
   }
 
-  return { createGame, previewInvite, joinGame, getGame, makeMove, performAction, rematch, history, authenticate };
+  // ------------------------------------------------------------ accounts
+
+  /**
+   * Link this browser to the signed-in email account. All browsers linked to the
+   * same account share one history and can open each other's games.
+   * Returns the browser's profile key (a new one if it had none or it belongs to
+   * a different account).
+   */
+  async function linkAccount(input: {
+    accessToken: string;
+    profileKey: string | null | undefined;
+    name: string | null;
+    clientKey: string | null;
+  }): Promise<{ profileKey: string; email: string | null; linkedBrowsers: number }> {
+    await rateLimit("account", input.clientKey);
+    if (!auth) throw new GameError("accounts_disabled", "Вход по почте не настроен на сервере.", 503);
+    const user = await auth.verify(input.accessToken);
+    if (!user) throw new GameError("unauthorized", "Сессия входа недействительна. Войдите по почте ещё раз.", 401);
+
+    let profile: ProfileRow | null = null;
+    let profileKey = input.profileKey ?? null;
+    if (profileKey && TOKEN_PATTERN.test(profileKey)) profile = await repo.findProfileByHash(hashToken(profileKey));
+    if (profile && profile.user_id && profile.user_id !== user.id) profile = null; // someone else's browser history
+    if (!profile) {
+      profileKey = generateToken();
+      profile = await repo.insertProfile(hashToken(profileKey), input.name);
+    }
+    if (profile.user_id !== user.id) {
+      try {
+        await repo.linkProfile(profile.id, user.id);
+      } catch (err) {
+        console.error("[account] link failed — is the accounts migration applied?", err);
+        throw new GameError("not_configured", "База данных не обновлена: примените миграцию для аккаунтов.", 503);
+      }
+    }
+    const linked = await repo.listProfilesForUser(user.id);
+    return { profileKey: profileKey!, email: user.email, linkedBrowsers: Math.max(1, linked.length) };
+  }
+
+  // ------------------------------------------------------------ AI coach
+
+  function parseReport(row: ReviewRow): CoachReport | null {
+    const r = row.report as CoachReport | null;
+    return r && typeof r.summary === "string" && Array.isArray(r.lessons) ? r : null;
+  }
+
+  function stored(row: ReviewRow): StoredCoachReport | null {
+    const report = parseReport(row);
+    return report ? { gameId: row.game_id, color: row.color, report, model: row.model, createdAt: row.created_at } : null;
+  }
+
+  async function getCoachReport(gameId: string, token: string | null, clientKey: string | null) {
+    await rateLimit("read", clientKey);
+    const { row, color } = await requirePlayer(gameId, token);
+    const existing = await repo.getReview(row.id, color);
+    return { report: existing ? stored(existing) : null, available: !!coach };
+  }
+
+  async function coachReview(input: {
+    gameId: string;
+    token: string | null;
+    evals: PositionEval[];
+    clientKey: string | null;
+  }): Promise<StoredCoachReport> {
+    const { row, color } = await requirePlayer(input.gameId, input.token);
+    const existing = await repo.getReview(row.id, color);
+    const cached = existing && stored(existing);
+    if (cached) return cached;
+    if (row.status !== "finished") throw new GameError("not_finished", "Разбор доступен после окончания партии.", 409);
+    if (!coach) {
+      throw new GameError("coach_disabled", "ИИ-тренер не настроен: на сервере нет ключа ANTHROPIC_API_KEY.", 503);
+    }
+    const moves = await repo.listMoves(row.id);
+    if (moves.length < 2) throw new GameError("too_short", "В партии слишком мало ходов для разбора.", 409);
+    if (input.evals.length !== moves.length + 1) {
+      throw new GameError("validation", "Анализ движка не совпадает с партией. Запустите анализ заново.", 400);
+    }
+    await rateLimit("coach", input.clientKey);
+
+    const ucis = moves.map((m) => m.uci);
+    let review;
+    try {
+      review = reviewGame(ucis, input.evals);
+    } catch {
+      throw new GameError("validation", "Анализ движка повреждён. Запустите анализ заново.", 400);
+    }
+    const state = toPublicState(row, moves, analyze(moves), now());
+    const sans = review.moves.map((m) => m.san);
+    const pgnMoves = sans.map((san, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${san}` : san)).join(" ");
+    const tc = getTimeControl(row.time_control);
+
+    // Lessons from this player's earlier reviews, so the coach can spot repeats.
+    const self = row[color === "w" ? "white_profile_id" : "black_profile_id"];
+    const selfProfile = self ? await repo.getProfile(self) : null;
+    const mine = selfProfile ? await profilesOf(selfProfile) : [];
+    const earlier = await repo.listReviewsForProfiles(mine.map((p) => p.id), 5);
+    const previousLessons = earlier
+      .flatMap((r) => parseReport(r)?.lessons ?? [])
+      .slice(0, 12);
+
+    let report: CoachReport;
+    try {
+      report = await coach.review({
+        you: color,
+        yourName: (color === "w" ? row.white_player_name : row.black_player_name) ?? "Игрок",
+        opponentName: (color === "w" ? row.black_player_name : row.white_player_name) ?? "Соперник",
+        result: row.result ?? "",
+        termination: terminationText(state),
+        timeControl: tc.id === "unlimited" ? "без лимита" : tc.label,
+        pgnMoves,
+        review,
+        previousLessons,
+      });
+    } catch (err) {
+      if (err instanceof CoachUnavailableError) throw new GameError("coach_unavailable", err.message, 503);
+      throw err;
+    }
+    const saved = await repo.saveReview({
+      game_id: row.id,
+      color,
+      profile_id: self,
+      report: sanitizeReport(report, moves.length),
+      model: coach.model,
+    });
+    return stored(saved)!;
+  }
+
+  return {
+    createGame,
+    previewInvite,
+    joinGame,
+    getGame,
+    makeMove,
+    performAction,
+    rematch,
+    history,
+    authenticate,
+    linkAccount,
+    getCoachReport,
+    coachReview,
+  };
 }
 
 export type GameService = ReturnType<typeof createGameService>;

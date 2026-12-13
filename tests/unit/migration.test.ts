@@ -8,6 +8,7 @@ import { PGlite } from "@electric-sql/pglite";
  * checks the atomic commit function, constraints and privileges.
  */
 const sql = readFileSync(path.resolve(__dirname, "../../supabase/migrations/20261213000000_init_chess.sql"), "utf8");
+const sql2 = readFileSync(path.resolve(__dirname, "../../supabase/migrations/20261214000000_accounts_reviews.sql"), "utf8");
 const h = (c: string) => c.repeat(64);
 
 let db: PGlite;
@@ -19,8 +20,13 @@ beforeAll(async () => {
     create role anon nologin;
     create role authenticated nologin;
     create role service_role nologin bypassrls;
+    create schema auth;
+    create table auth.users (id uuid primary key default gen_random_uuid());
   `);
   await db.exec(sql);
+  await db.exec(sql2);
+  // The second migration is idempotent.
+  await db.exec(sql2);
 }, 60_000);
 
 async function newGame() {
@@ -127,10 +133,39 @@ describe("supabase migration", () => {
        where relnamespace = 'public'::regnamespace and relkind = 'r' order by relname`,
     );
     expect(res.rows).toEqual([
+      { relname: "game_reviews", relrowsecurity: true },
       { relname: "games", relrowsecurity: true },
       { relname: "moves", relrowsecurity: true },
       { relname: "profiles", relrowsecurity: true },
       { relname: "rate_limits", relrowsecurity: true },
     ]);
+  });
+});
+
+describe("accounts and reviews migration", () => {
+  it("links profiles to auth users and caches one review per game and side", async () => {
+    const u = await db.query<{ id: string }>("insert into auth.users default values returning id");
+    const p = await db.query<{ id: string }>(
+      "insert into public.profiles (secret_hash, user_id) values ($1, $2) returning id",
+      [h("e"), u.rows[0].id],
+    );
+    const g = await newGame();
+    await db.query("insert into public.game_reviews (game_id, color, profile_id, report, model) values ($1, 'w', $2, '{}'::jsonb, 'm')", [
+      g.id,
+      p.rows[0].id,
+    ]);
+    await expect(
+      db.query("insert into public.game_reviews (game_id, color, report, model) values ($1, 'w', '{}'::jsonb, 'm')", [g.id]),
+    ).rejects.toThrow();
+    await expect(
+      db.query("insert into public.game_reviews (game_id, color, report, model) values ($1, 'x', '{}'::jsonb, 'm')", [g.id]),
+    ).rejects.toThrow();
+    // Deleting the user keeps the profile (and its games) but unlinks it.
+    await db.query("delete from auth.users where id = $1", [u.rows[0].id]);
+    const after = await db.query<{ user_id: string | null }>("select user_id from public.profiles where id = $1", [p.rows[0].id]);
+    expect(after.rows[0].user_id).toBeNull();
+    // Browsers (anon/authenticated) still cannot touch the new table.
+    const priv = await db.query<{ ok: boolean }>("select has_table_privilege('anon', 'public.game_reviews', 'select') as ok");
+    expect(priv.rows[0].ok).toBe(false);
   });
 });

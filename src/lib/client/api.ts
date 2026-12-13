@@ -5,9 +5,9 @@ import type { Color } from "@/lib/chess/rules";
 import type {
   ApiErrorBody,
   GameAction,
-  HistoryGame,
-  HistoryStats,
+  HistoryResponse,
   InvitePreview,
+  StoredCoachReport,
   PlayerGameView,
   PublicGameState,
 } from "@/lib/game/types";
@@ -28,10 +28,14 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit & { token?: string | null; timeoutMs?: number } = {}): Promise<T> {
+async function request<T>(
+  path: string,
+  init: RequestInit & { token?: string | null; bearer?: string | null; timeoutMs?: number } = {},
+): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body) headers.set("Content-Type", "application/json");
   if (init.token) headers.set("x-player-token", init.token);
+  if (init.bearer) headers.set("Authorization", `Bearer ${init.bearer}`);
   let res: Response;
   try {
     res = await fetch(path, {
@@ -96,6 +100,20 @@ export const api = {
   action: (gameId: string, token: string | null, action: GameAction) =>
     post<PlayerGameView>(`/api/games/${gameId}/action`, { action }, token),
   rematch: (gameId: string, token: string | null) => post<SeatGrant>(`/api/games/${gameId}/rematch`, {}, token),
-  history: (profileKey: string) =>
-    post<{ games: HistoryGame[]; stats: HistoryStats }>("/api/history", { profileKey }),
+  history: (profileKey: string) => post<HistoryResponse>("/api/history", { profileKey }),
+  linkAccount: (accessToken: string, profileKey: string | null, name: string | null) =>
+    request<{ profileKey: string; email: string | null; linkedBrowsers: number }>("/api/account/link", {
+      method: "POST",
+      body: JSON.stringify({ profileKey, name: name || null }),
+      bearer: accessToken,
+    }),
+  getCoach: (gameId: string, token: string | null) =>
+    request<{ report: StoredCoachReport | null; available: boolean }>(`/api/games/${gameId}/coach`, { token }),
+  requestCoach: (gameId: string, token: string | null, evals: { e: number; b: string | null }[]) =>
+    request<StoredCoachReport>(`/api/games/${gameId}/coach`, {
+      method: "POST",
+      body: JSON.stringify({ evals }),
+      token,
+      timeoutMs: 130_000,
+    }),
 };

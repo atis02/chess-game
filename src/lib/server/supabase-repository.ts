@@ -9,7 +9,9 @@ import type {
   NewGame,
   NewMove,
   ProfileRow,
+  ReviewRow,
 } from "./repository";
+import type { Color } from "@/lib/chess/rules";
 
 class DatabaseError extends Error {
   constructor(op: string, cause: { message?: string; code?: string } | null) {
@@ -70,13 +72,13 @@ export class SupabaseRepository implements GameRepository {
   async findProfileByHash(secretHash: string): Promise<ProfileRow | null> {
     const { data, error } = await this.db.from("profiles").select("*").eq("secret_hash", secretHash).maybeSingle();
     if (error) throw new DatabaseError("findProfileByHash", error);
-    return (data as ProfileRow | null) ?? null;
+    return data ? withUser(data as ProfileRow) : null;
   }
 
   async getProfile(id: string): Promise<ProfileRow | null> {
     const { data, error } = await this.db.from("profiles").select("*").eq("id", id).maybeSingle();
     if (error) throw new DatabaseError("getProfile", error);
-    return (data as ProfileRow | null) ?? null;
+    return data ? withUser(data as ProfileRow) : null;
   }
 
   async insertProfile(secretHash: string, displayName: string | null): Promise<ProfileRow> {
@@ -86,7 +88,7 @@ export class SupabaseRepository implements GameRepository {
       .select("*")
       .single();
     if (error) throw new DatabaseError("insertProfile", error);
-    return data as ProfileRow;
+    return withUser(data as ProfileRow);
   }
 
   async touchProfile(id: string, displayName?: string | null): Promise<void> {
@@ -105,6 +107,83 @@ export class SupabaseRepository implements GameRepository {
       .limit(limit);
     if (error) throw new DatabaseError("listGamesForProfile", error);
     return (data ?? []) as GameRow[];
+  }
+
+  async listGamesForProfiles(profileIds: string[], limit: number): Promise<GameRow[]> {
+    const ids = profileIds.filter(isUuid);
+    if (!ids.length) return [];
+    const list = ids.join(",");
+    const { data, error } = await this.db
+      .from("games")
+      .select("*")
+      .or(`white_profile_id.in.(${list}),black_profile_id.in.(${list})`)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (error) throw new DatabaseError("listGamesForProfiles", error);
+    return (data ?? []) as GameRow[];
+  }
+
+  async getProfiles(ids: string[]): Promise<ProfileRow[]> {
+    const valid = ids.filter(isUuid);
+    if (!valid.length) return [];
+    const { data, error } = await this.db.from("profiles").select("*").in("id", valid);
+    if (error) throw new DatabaseError("getProfiles", error);
+    return ((data ?? []) as ProfileRow[]).map(withUser);
+  }
+
+  async listProfilesForUser(userId: string): Promise<ProfileRow[]> {
+    if (!isUuid(userId)) return [];
+    const { data, error } = await this.db.from("profiles").select("*").eq("user_id", userId).limit(50);
+    if (error) {
+      if (missingTable(error)) return [];
+      throw new DatabaseError("listProfilesForUser", error);
+    }
+    return ((data ?? []) as ProfileRow[]).map(withUser);
+  }
+
+  async linkProfile(profileId: string, userId: string): Promise<void> {
+    const { error } = await this.db.from("profiles").update({ user_id: userId }).eq("id", profileId);
+    if (error) throw new DatabaseError("linkProfile", error);
+  }
+
+  async getReview(gameId: string, color: Color): Promise<ReviewRow | null> {
+    const { data, error } = await this.db
+      .from("game_reviews")
+      .select("*")
+      .eq("game_id", gameId)
+      .eq("color", color)
+      .maybeSingle();
+    if (error) {
+      if (missingTable(error)) return null;
+      throw new DatabaseError("getReview", error);
+    }
+    return (data as ReviewRow | null) ?? null;
+  }
+
+  async saveReview(row: Omit<ReviewRow, "created_at">): Promise<ReviewRow> {
+    const { error } = await this.db
+      .from("game_reviews")
+      .upsert(row, { onConflict: "game_id,color", ignoreDuplicates: true });
+    if (error) throw new DatabaseError("saveReview", error);
+    const stored = await this.getReview(row.game_id, row.color);
+    if (!stored) throw new DatabaseError("saveReview", { message: "row missing after insert" });
+    return stored;
+  }
+
+  async listReviewsForProfiles(profileIds: string[], limit: number): Promise<ReviewRow[]> {
+    const ids = profileIds.filter(isUuid);
+    if (!ids.length) return [];
+    const { data, error } = await this.db
+      .from("game_reviews")
+      .select("*")
+      .in("profile_id", ids)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (error) {
+      if (missingTable(error)) return [];
+      throw new DatabaseError("listReviewsForProfiles", error);
+    }
+    return (data ?? []) as ReviewRow[];
   }
 
   async hitRateLimit(key: string, limit: number, windowSeconds: number): Promise<boolean> {
@@ -151,4 +230,20 @@ export class SupabaseBroadcaster implements Broadcaster {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function isUuid(v: string): boolean {
   return UUID_RE.test(v);
+}
+
+/** Before the accounts migration the column is missing: treat as "not linked". */
+function withUser(p: ProfileRow): ProfileRow {
+  return { ...p, user_id: p.user_id ?? null };
+}
+
+let warnedMigration = false;
+/** True when the accounts/reviews migration has not been applied yet. */
+function missingTable(error: { code?: string; message?: string }): boolean {
+  const missing = error.code === "42P01" || error.code === "42703" || error.code === "PGRST205" || error.code === "PGRST204";
+  if (missing && !warnedMigration) {
+    warnedMigration = true;
+    console.warn("[db] accounts/reviews migration not applied: supabase/migrations/20261214000000_accounts_reviews.sql");
+  }
+  return missing;
 }

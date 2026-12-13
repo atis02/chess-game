@@ -75,6 +75,18 @@ The clock settings are Unlimited, 1+0, 3+0, 3+2, 5+0, 10+0 and 15+10.
    - the `anon` / publishable key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - the `service_role` / secret key → `SUPABASE_SERVICE_ROLE_KEY` (**secret**)
 4. Open **Realtime → Settings** and make sure **"Allow public access"** is enabled; it is the default. The app uses public Broadcast/Presence channels whose names are unguessable secrets. No table is added to the Realtime publication.
+5. Run the second migration the same way: [`supabase/migrations/20261214000000_accounts_reviews.sql`](supabase/migrations/20261214000000_accounts_reviews.sql). It adds email accounts (`profiles.user_id`) and the saved AI reviews (`game_reviews`). It is safe to run more than once.
+6. **Email sign-in** (Authentication):
+   - **Sign In / Providers → Email** must be enabled (default). Passwordless "magic link" sign-in is used; no passwords are stored.
+   - **URL Configuration**: set **Site URL** to your deployed address (e.g. `https://your-app.vercel.app`) and add `http://localhost:3000/**` and `https://your-app.vercel.app/**` to **Redirect URLs**. The email link returns to `/account`.
+   - **Email sending**: Supabase's built-in mailer only delivers to members of your Supabase team and only a few emails per hour. For your friend to receive the sign-in email, either add a custom SMTP server under **Authentication → Emails → SMTP Settings** (e.g. Resend, Brevo or a Gmail app password), or invite their address to your Supabase organisation.
+   - Optional: to also allow signing in by typing a code, add `{{ .Token }}` to the **Magic Link** and **Confirm signup** email templates.
+
+### AI coach (optional)
+
+After a game, **Разбор → Анализ компьютера** runs Stockfish 19 (lite, WebAssembly) in the browser — no server cost. **Получить разбор от ИИ-тренера** then sends the engine's numbers to the server, which re-derives every verdict and asks Claude (`claude-opus-5-5`) for a report in Russian: where you went wrong, what was better, what went well, and 3–5 lessons. The coach also sees the lessons from your previous reviews and points out mistakes you repeated. Reports are saved (one per game and side), so each costs one API call; the History page shows the latest lessons under **Работа над ошибками**.
+
+Set `ANTHROPIC_API_KEY` (create one at <https://console.anthropic.com>) on the server — in `.env.local` and in Vercel. Without it, the engine analysis still works and the coach button explains that it is not configured. The key is server-only.
 
 ## 2. Run locally
 
@@ -92,7 +104,7 @@ Open <http://localhost:3000>. To test as two players on one computer, use two se
 
 1. Push this folder to a GitHub repository. `.env*` files are git-ignored, so secrets are never committed.
 2. In Vercel, go to **Add New → Project → Import** and pick the repository. The framework preset is Next.js and no build settings need changing.
-3. Under **Settings → Environment Variables**, add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` for Production (and Preview if you like).
+3. Under **Settings → Environment Variables**, add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` for Production (and Preview if you like), plus `ANTHROPIC_API_KEY` for the AI coach.
 4. **Deploy.** If you change environment variables later, redeploy, because `NEXT_PUBLIC_*` values are baked in at build time.
 
 With the Vercel CLI instead: `npx vercel`, add the variables with `npx vercel env add …`, then `npx vercel --prod`.

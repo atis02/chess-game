@@ -1,5 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
+import { SupabaseAuthVerifier, TestAuthVerifier } from "./auth";
+import { ClaudeCoach, FakeCoach, type Coach } from "./coach";
 import { createGameService, type GameService } from "./game-service";
 import { MemoryRepository } from "./memory-repository";
 import { SupabaseBroadcaster, SupabaseRepository } from "./supabase-repository";
@@ -28,12 +30,17 @@ export function getService(): GameService {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const claude: Coach | null = apiKey ? new ClaudeCoach(apiKey) : null;
+
   if (process.env.CHESS_BACKEND === "memory") {
     if (process.env.VERCEL) throw new ConfigError("The in-memory backend cannot be used on Vercel.");
     console.warn("[chess] Using the IN-MEMORY backend. Games are lost on restart. Do not use in production.");
     globalForService.__chessService = createGameService({
       repo: new MemoryRepository(),
       broadcaster: { publish: async () => {} },
+      auth: new TestAuthVerifier(),
+      coach: claude ?? (process.env.CHESS_FAKE_COACH === "1" ? new FakeCoach() : null),
     });
     return globalForService.__chessService;
   }
@@ -50,6 +57,8 @@ export function getService(): GameService {
   globalForService.__chessService = createGameService({
     repo: new SupabaseRepository(db),
     broadcaster: new SupabaseBroadcaster(url.replace(/\/$/, ""), serviceKey),
+    auth: new SupabaseAuthVerifier(db),
+    coach: claude,
   });
   return globalForService.__chessService;
 }

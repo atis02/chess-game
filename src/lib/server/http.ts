@@ -45,6 +45,24 @@ export const actionSchema = z.object({
 
 export const historySchema = z.object({ profileKey: token });
 
+export const linkAccountSchema = z.object({
+  profileKey: token.nullish(),
+  name: playerName.nullish(),
+});
+
+const MATE_BOUND = 100_000;
+export const coachSchema = z.object({
+  evals: z
+    .array(
+      z.object({
+        e: z.number().int().min(-MATE_BOUND).max(MATE_BOUND),
+        b: z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/).nullable(),
+      }),
+    )
+    .min(2)
+    .max(2001),
+});
+
 // ------------------------------------------------------------------ helpers
 
 export function playerToken(req: Request): string | null {
@@ -59,9 +77,9 @@ export function clientKey(req: Request): string | null {
   return ip ? hashToken(`ip:${ip}`).slice(0, 32) : null;
 }
 
-export async function readJson<T>(req: Request, schema: z.ZodType<T>): Promise<T> {
+export async function readJson<T>(req: Request, schema: z.ZodType<T>, maxBytes = 16_384): Promise<T> {
   const len = Number(req.headers.get("content-length") ?? 0);
-  if (len > 16_384) throw new GameError("too_large", "Слишком большой запрос.", 413);
+  if (len > maxBytes) throw new GameError("too_large", "Слишком большой запрос.", 413);
   let body: unknown;
   try {
     body = await req.json();

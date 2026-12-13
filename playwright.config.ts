@@ -37,6 +37,8 @@ export default defineConfig({
         timeout: 300_000,
         env: {
           CHESS_BACKEND: "memory",
+          CHESS_FAKE_COACH: "1",
+          ANTHROPIC_API_KEY: "",
           NEXT_DIST_DIR: ".next-e2e",
           NEXT_PUBLIC_SUPABASE_URL: "",
           NEXT_PUBLIC_SUPABASE_ANON_KEY: "",

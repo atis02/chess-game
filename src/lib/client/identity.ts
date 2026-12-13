@@ -82,6 +82,15 @@ export function credentialFor(gameId: string): string | null {
   return getSeat(gameId)?.token ?? getProfileKey();
 }
 
+/** Forget this browser's identity (used when signing out of the email account). */
+export function clearIdentity() {
+  try {
+    for (const k of [PROFILE_KEY, SEATS_KEY, INVITES_KEY]) window.localStorage.removeItem(k);
+  } catch {
+    // ignore
+  }
+}
+
 export function newId(): string {
   return crypto.randomUUID();
 }

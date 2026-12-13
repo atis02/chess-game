@@ -66,8 +66,19 @@ export interface ProfileRow {
   id: string;
   secret_hash: string;
   display_name: string | null;
+  /** Supabase Auth user this browser profile is linked to (email account). */
+  user_id: string | null;
   created_at: string;
   last_seen_at: string;
+}
+
+export interface ReviewRow {
+  game_id: string;
+  color: Color;
+  profile_id: string | null;
+  report: unknown;
+  model: string;
+  created_at: string;
 }
 
 /**
@@ -90,6 +101,14 @@ export interface GameRepository {
   insertProfile(secretHash: string, displayName: string | null): Promise<ProfileRow>;
   touchProfile(id: string, displayName?: string | null): Promise<void>;
   listGamesForProfile(profileId: string, limit: number): Promise<GameRow[]>;
+  listGamesForProfiles(profileIds: string[], limit: number): Promise<GameRow[]>;
+  getProfiles(ids: string[]): Promise<ProfileRow[]>;
+  listProfilesForUser(userId: string): Promise<ProfileRow[]>;
+  linkProfile(profileId: string, userId: string): Promise<void>;
+  getReview(gameId: string, color: Color): Promise<ReviewRow | null>;
+  /** Insert unless one exists already; returns the stored row either way. */
+  saveReview(row: Omit<ReviewRow, "created_at">): Promise<ReviewRow>;
+  listReviewsForProfiles(profileIds: string[], limit: number): Promise<ReviewRow[]>;
   /** Count a hit for `key`; returns false once more than `limit` hits occur within the window. */
   hitRateLimit(key: string, limit: number, windowSeconds: number): Promise<boolean>;
 }

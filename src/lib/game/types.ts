@@ -72,6 +72,45 @@ export interface HistoryStats {
   winRate: number;
 }
 
+/** Your record against one opponent (grouped by their account or browser). */
+export interface OpponentStats {
+  key: string;
+  name: string;
+  games: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  lastPlayedAt: string;
+}
+
+/** The AI coach's report for one side of one game. */
+export interface CoachReport {
+  summary: string;
+  opening: string;
+  mistakes: { ply: number; title: string; explanation: string; better: string }[];
+  strengths: string[];
+  lessons: string[];
+  repeated: string[];
+}
+
+export interface StoredCoachReport {
+  gameId: string;
+  color: "w" | "b";
+  report: CoachReport;
+  model: string;
+  createdAt: string;
+}
+
+export interface HistoryResponse {
+  games: HistoryGame[];
+  stats: HistoryStats;
+  opponents: OpponentStats[];
+  /** Lessons from the most recent AI reviews, newest first. */
+  lessons: { gameId: string; createdAt: string; opponentName: string | null; lessons: string[] }[];
+  /** True when this browser is linked to an email account. */
+  account: boolean;
+}
+
 export type GameAction =
   | "resign"
   | "offer_draw"
