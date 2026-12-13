@@ -9,12 +9,12 @@ import { isUuid } from "./supabase-repository";
 
 // ------------------------------------------------------------------ schemas
 
-const token = z.string().regex(/^[A-Za-z0-9_-]{32,128}$/, "Invalid token");
+const token = z.string().regex(/^[A-Za-z0-9_-]{32,128}$/, "Неверный ключ");
 
 export const playerName = z
   .string()
   .transform((s) => s.replace(/[\u0000-\u001f\u007f<>]/g, "").replace(/\s+/g, " ").trim())
-  .pipe(z.string().min(1, "Please enter your name").max(24, "Name must be at most 24 characters"));
+  .pipe(z.string().min(1, "Введите ваше имя").max(24, "Имя должно быть не длиннее 24 символов"));
 
 export const createGameSchema = z.object({
   name: playerName,
@@ -61,23 +61,23 @@ export function clientKey(req: Request): string | null {
 
 export async function readJson<T>(req: Request, schema: z.ZodType<T>): Promise<T> {
   const len = Number(req.headers.get("content-length") ?? 0);
-  if (len > 16_384) throw new GameError("too_large", "Request too large.", 413);
+  if (len > 16_384) throw new GameError("too_large", "Слишком большой запрос.", 413);
   let body: unknown;
   try {
     body = await req.json();
   } catch {
-    throw new GameError("bad_request", "Malformed request.", 400);
+    throw new GameError("bad_request", "Некорректный запрос.", 400);
   }
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
-    const msg = parsed.error.issues[0]?.message ?? "Invalid request.";
+    const msg = parsed.error.issues[0]?.message ?? "Некорректный запрос.";
     throw new GameError("validation", msg, 400);
   }
   return parsed.data;
 }
 
 export function requireGameId(id: string): string {
-  if (!isUuid(id)) throw new GameError("not_found", "This game does not exist or is no longer available.", 404);
+  if (!isUuid(id)) throw new GameError("not_found", "Эта партия не существует или больше недоступна.", 404);
   return id.toLowerCase();
 }
 
@@ -103,7 +103,7 @@ export async function handle(fn: (service: ReturnType<typeof getService>) => Pro
     }
     console.error("[api] unexpected error", err);
     return json(
-      { error: { code: "server_error", message: "Something went wrong on the server. Please try again." } },
+      { error: { code: "server_error", message: "На сервере что-то пошло не так. Попробуйте ещё раз." } },
       500,
     );
   }

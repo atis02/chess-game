@@ -20,11 +20,26 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: {
-    command: `npx next start -p ${PORT}`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: false,
-    timeout: 120_000,
-    env: process.env.E2E_USE_SUPABASE ? {} : { CHESS_BACKEND: "memory" },
-  },
+  webServer: process.env.E2E_USE_SUPABASE
+    ? {
+        // Uses the normal production build (`npm run build`) with .env.local.
+        command: `npx next start -p ${PORT}`,
+        url: `http://localhost:${PORT}`,
+        reuseExistingServer: false,
+        timeout: 120_000,
+      }
+    : {
+        // Own build in .next-e2e with Supabase switched off, so the in-memory
+        // backend and polling are used and the real build is left alone.
+        command: `npx next build && npx next start -p ${PORT}`,
+        url: `http://localhost:${PORT}`,
+        reuseExistingServer: false,
+        timeout: 300_000,
+        env: {
+          CHESS_BACKEND: "memory",
+          NEXT_DIST_DIR: ".next-e2e",
+          NEXT_PUBLIC_SUPABASE_URL: "",
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: "",
+        },
+      },
 });

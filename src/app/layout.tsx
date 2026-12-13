@@ -8,8 +8,8 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin", "cyr
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "PrivateChess — play a friend, no sign-up", template: "%s · PrivateChess" },
-  description: "Private real-time chess with a friend. No registration: create a game, send the link, play.",
+  title: { default: "Шахматы вдвоём — игра с другом без регистрации", template: "%s · Шахматы вдвоём" },
+  description: "Частные шахматы с другом в реальном времени. Без регистрации: создайте партию, отправьте ссылку, играйте.",
   robots: { index: false, follow: false },
 };
 
@@ -17,11 +17,12 @@ export const viewport: Viewport = {
   themeColor: "#161512",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}>
+    <html lang="ru" className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <SiteHeader />
         <main className="flex flex-1 flex-col">{children}</main>

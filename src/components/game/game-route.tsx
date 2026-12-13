@@ -46,15 +46,15 @@ export function GameRoute() {
     setPhase(next);
   }, [id, invite]);
 
-  if (phase === "init") return <FullPageSpinner label="Loading game…" />;
+  if (phase === "init") return <FullPageSpinner label="Загрузка партии…" />;
   if (phase === "invalid") {
-    return <ErrorScreen title="Game not found" message="This link is not a valid game link. Check that you copied it completely." />;
+    return <ErrorScreen title="Партия не найдена" message="Эта ссылка не ведёт на партию. Проверьте, что скопировали её полностью." />;
   }
   if (phase === "no-access") {
     return (
       <ErrorScreen
-        title="Private game"
-        message="This browser isn't seated in this game. Open the invitation link you received, or your private resume link if you created it."
+        title="Частная партия"
+        message="Этот браузер не участвует в партии. Откройте полученную ссылку-приглашение или свою личную ссылку, если партию создали вы."
       />
     );
   }
@@ -95,7 +95,7 @@ function JoinScreen({ gameId, inviteToken, onJoined }: { gameId: string; inviteT
   async function join() {
     const trimmed = name.trim();
     if (!trimmed) {
-      toast.error("Please enter your name.");
+      toast.error("Пожалуйста, введите имя.");
       return;
     }
     setJoining(true);
@@ -115,29 +115,29 @@ function JoinScreen({ gameId, inviteToken, onJoined }: { gameId: string; inviteT
 
   if (error) {
     const title =
-      error.code === "room_full" ? "This game is full" : error.code === "game_over" ? "Game already finished" : "Invitation not valid";
+      error.code === "room_full" ? "Партия заполнена" : error.code === "game_over" ? "Партия уже завершена" : "Приглашение недействительно";
     return (
       <ErrorScreen
         title={title}
         message={
           error.code === "room_full"
-            ? "Both seats are already taken. If you are one of the players, open your private resume link instead."
+            ? "Оба места уже заняты. Если вы один из игроков, откройте свою личную ссылку."
             : error.isNetwork
               ? error.message
               : error.message
         }
       >
-        {error.isNetwork && <Button onClick={() => location.reload()}>Try again</Button>}
+        {error.isNetwork && <Button onClick={() => location.reload()}>Попробовать снова</Button>}
       </ErrorScreen>
     );
   }
-  if (!preview) return <FullPageSpinner label="Checking invitation…" />;
+  if (!preview) return <FullPageSpinner label="Проверяем приглашение…" />;
 
   if (!preview.seatAvailable) {
     return (
       <ErrorScreen
-        title={preview.status === "finished" || preview.status === "aborted" ? "Game already finished" : "This game is full"}
-        message="This invitation has already been used. If you are one of the players, open your private resume link instead."
+        title={preview.status === "finished" || preview.status === "aborted" ? "Партия уже завершена" : "Партия заполнена"}
+        message="Это приглашение уже использовано. Если вы один из игроков, откройте свою личную ссылку."
       />
     );
   }
@@ -151,31 +151,31 @@ function JoinScreen({ gameId, inviteToken, onJoined }: { gameId: string; inviteT
             <Swords className="size-6" />
           </div>
           <CardTitle className="text-xl">
-            {preview.hostName ?? "Your friend"} invites you to play
+            {preview.hostName ?? "Друг"} приглашает вас сыграть
           </CardTitle>
           <CardDescription>
-            You&apos;ll play <b className="text-foreground">{preview.hostColor === "w" ? "Black" : "White"}</b> ·{" "}
-            {tc.id === "unlimited" ? "No clock" : `${tc.label} ${tc.category}`}
+            Вы играете <b className="text-foreground">{preview.hostColor === "w" ? "чёрными" : "белыми"}</b> ·{" "}
+            {tc.id === "unlimited" ? "без часов" : `${tc.label} · ${tc.category}`}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
           <div className="grid gap-2">
-            <Label htmlFor="join-name">Your name</Label>
+            <Label htmlFor="join-name">Ваше имя</Label>
             <Input
               id="join-name"
               autoFocus
               maxLength={24}
-              placeholder="e.g. Misha"
+              placeholder="например, Миша"
               value={name}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && void join()}
             />
           </div>
           <Button size="lg" onClick={() => void join()} disabled={joining} data-testid="join-game">
-            {joining && <Loader2 className="animate-spin" />} Join game
+            {joining && <Loader2 className="animate-spin" />} Присоединиться
           </Button>
           <p className="text-xs text-muted-foreground">
-            No account needed. Your seat is saved in this browser so you can come back later.
+            Аккаунт не нужен. Ваше место сохранится в этом браузере — можно вернуться позже.
           </p>
         </CardContent>
       </Card>

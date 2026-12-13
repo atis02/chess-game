@@ -36,7 +36,7 @@ export function CapturedPieces({ fen, color }: { fen: string; color: Color }) {
   const { pieces, advantage } = capturedBy(fen, color);
   const oppColor = color === "w" ? "b" : "w";
   return (
-    <div className="flex h-5 items-center gap-1 text-xs text-muted-foreground" aria-label="Captured pieces">
+    <div className="flex h-5 items-center gap-1 text-xs text-muted-foreground" aria-label="Взятые фигуры">
       <div className="flex items-center">
         {pieces.map((t, i) => {
           const Piece = defaultPieces[`${oppColor}${t.toUpperCase()}`];

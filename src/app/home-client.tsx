@@ -48,7 +48,7 @@ export function HomeClient() {
   async function create() {
     const trimmed = name.trim();
     if (!trimmed) {
-      toast.error("Please enter your name first.");
+      toast.error("Сначала введите своё имя.");
       return;
     }
     setCreating(true);
@@ -73,7 +73,7 @@ export function HomeClient() {
       if (!m) throw new Error();
       router.push(`/game/${m[1]}${url.search}${url.hash}`);
     } catch {
-      toast.error("That doesn't look like a game link. Paste the full invitation link you received.");
+      toast.error("Это не похоже на ссылку на партию. Вставьте полную ссылку-приглашение.");
     }
   }
 
@@ -82,16 +82,16 @@ export function HomeClient() {
       <Card className="border-primary/30">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Swords className="size-5 text-success" /> Create a private game
+            <Swords className="size-5 text-success" /> Создать частную партию
           </CardTitle>
-          <CardDescription>You play White. Your friend joins with the link you&apos;ll get next.</CardDescription>
+          <CardDescription>Вы играете белыми. Друг присоединится по ссылке, которую вы получите.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-5">
           <div className="grid gap-2">
-            <Label htmlFor="name">Your name</Label>
+            <Label htmlFor="name">Ваше имя</Label>
             <Input
               id="name"
-              placeholder="e.g. Alex"
+              placeholder="например, Алексей"
               maxLength={24}
               value={name}
               autoComplete="nickname"
@@ -100,8 +100,8 @@ export function HomeClient() {
             />
           </div>
           <div className="grid gap-2">
-            <Label>Time control</Label>
-            <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Time control">
+            <Label>Контроль времени</Label>
+            <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Контроль времени">
               {TIME_CONTROLS.map((t) => (
                 <button
                   key={t.id}
@@ -126,7 +126,7 @@ export function HomeClient() {
           </div>
           <Button size="lg" onClick={() => void create()} disabled={creating} data-testid="create-game">
             {creating ? <Loader2 className="animate-spin" /> : <Swords />}
-            Create Private Game
+            Создать партию
           </Button>
         </CardContent>
       </Card>
@@ -134,9 +134,9 @@ export function HomeClient() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <LogIn className="size-4.5 text-success" /> Join a game
+            <LogIn className="size-4.5 text-success" /> Присоединиться к партии
           </CardTitle>
-          <CardDescription>Got an invitation? Paste the link here or simply open it.</CardDescription>
+          <CardDescription>Получили приглашение? Вставьте ссылку сюда или просто откройте её.</CardDescription>
         </CardHeader>
         <CardContent>
           <form
@@ -148,7 +148,7 @@ export function HomeClient() {
           >
             <Input placeholder="https://…/game/…?invite=…" value={joinLink} onChange={(e) => setJoinLink(e.target.value)} />
             <Button type="submit" variant="secondary" disabled={!joinLink.trim()}>
-              Join <ArrowRight />
+              Войти <ArrowRight />
             </Button>
           </form>
         </CardContent>
@@ -157,7 +157,7 @@ export function HomeClient() {
       {recentGames.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Return to a game</CardTitle>
+            <CardTitle className="text-base">Вернуться к партии</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-1.5">
             {recentGames.map(([id, seat]) => (
@@ -168,14 +168,14 @@ export function HomeClient() {
               >
                 <span className="flex items-center gap-2">
                   <span className={cn("size-3 rounded-sm border border-black/40", seat.color === "w" ? "bg-[#f0eee9]" : "bg-[#222]")} />
-                  Playing {seat.color === "w" ? "White" : "Black"}
+                  Играю {seat.color === "w" ? "белыми" : "чёрными"}
                   <span className="text-muted-foreground">· {new Date(seat.savedAt).toLocaleDateString()}</span>
                 </span>
                 <ArrowRight className="size-4 text-muted-foreground" />
               </Link>
             ))}
             <Link href="/history" className="mt-1 text-xs text-success hover:underline">
-              See full history →
+              Вся история →
             </Link>
           </CardContent>
         </Card>

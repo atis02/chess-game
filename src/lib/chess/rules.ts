@@ -230,36 +230,46 @@ export function clockAfterMove(
 
 // ---------------------------------------------------------------- PGN
 
+/** Human-readable (Russian) description of how a game ended. */
 export function terminationText(end: { termination: Termination | null; result: GameResult | null }): string {
-  const winner = end.result === "1-0" ? "White" : end.result === "0-1" ? "Black" : null;
+  const winner = end.result === "1-0" ? "белых" : end.result === "0-1" ? "чёрных" : null;
+  const loser = end.result === "1-0" ? "Чёрные" : "Белые";
+  const loserGen = end.result === "1-0" ? "чёрных" : "белых";
   switch (end.termination) {
     case "checkmate":
-      return `Checkmate — ${winner} wins`;
+      return `Мат — победа ${winner}`;
     case "resignation":
-      return `${winner === "White" ? "Black" : "White"} resigned — ${winner} wins`;
+      return `${loser} сдались — победа ${winner}`;
     case "timeout":
-      return `${winner === "White" ? "Black" : "White"} ran out of time — ${winner} wins`;
+      return `У ${loserGen} закончилось время — победа ${winner}`;
     case "timeout_vs_insufficient_material":
-      return "Time out, but the opponent cannot checkmate — draw";
+      return "Время вышло, но у соперника не хватает материала для мата — ничья";
     case "stalemate":
-      return "Stalemate — draw";
+      return "Пат — ничья";
     case "insufficient_material":
-      return "Insufficient material — draw";
+      return "Недостаточно материала для мата — ничья";
     case "threefold_repetition":
-      return "Threefold repetition claimed — draw";
+      return "Троекратное повторение позиции — ничья";
     case "fivefold_repetition":
-      return "Fivefold repetition — draw";
+      return "Пятикратное повторение позиции — ничья";
     case "fifty_move_rule":
-      return "Fifty-move rule claimed — draw";
+      return "Правило 50 ходов — ничья";
     case "seventy_five_move_rule":
-      return "Seventy-five-move rule — draw";
+      return "Правило 75 ходов — ничья";
     case "agreement":
-      return "Draw by agreement";
+      return "Ничья по соглашению";
     case "aborted":
-      return "Game aborted";
+      return "Партия прервана";
     default:
       return "";
   }
+}
+
+/** Standard PGN Termination tag values. */
+function pgnTermination(t: Termination): string {
+  if (t === "timeout" || t === "timeout_vs_insufficient_material") return "Time forfeit";
+  if (t === "aborted") return "Abandoned";
+  return "Normal";
 }
 
 export interface PgnInfo {
@@ -300,7 +310,7 @@ export function buildPgn(info: PgnInfo, sanMoves: readonly string[]): string {
     ["Result", result],
     ["TimeControl", tc],
   ];
-  if (info.termination) headers.push(["Termination", terminationText(info)]);
+  if (info.termination) headers.push(["Termination", pgnTermination(info.termination)]);
   const head = headers.map(([k, v]) => `[${k} "${pgnEscape(v)}"]`).join("\n");
 
   const tokens: string[] = [];

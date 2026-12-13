@@ -10,20 +10,20 @@ export type TimeControlId =
 export interface TimeControl {
   id: TimeControlId;
   label: string;
-  category: "Unlimited" | "Bullet" | "Blitz" | "Rapid";
+  category: "Без лимита" | "Пуля" | "Блиц" | "Рапид";
   /** Initial time per side in ms; null = no clock. */
   initialMs: number | null;
   incrementMs: number;
 }
 
 export const TIME_CONTROLS: readonly TimeControl[] = [
-  { id: "unlimited", label: "Unlimited", category: "Unlimited", initialMs: null, incrementMs: 0 },
-  { id: "1+0", label: "1+0", category: "Bullet", initialMs: 60_000, incrementMs: 0 },
-  { id: "3+0", label: "3+0", category: "Blitz", initialMs: 180_000, incrementMs: 0 },
-  { id: "3+2", label: "3+2", category: "Blitz", initialMs: 180_000, incrementMs: 2_000 },
-  { id: "5+0", label: "5+0", category: "Blitz", initialMs: 300_000, incrementMs: 0 },
-  { id: "10+0", label: "10+0", category: "Rapid", initialMs: 600_000, incrementMs: 0 },
-  { id: "15+10", label: "15+10", category: "Rapid", initialMs: 900_000, incrementMs: 10_000 },
+  { id: "unlimited", label: "Без лимита", category: "Без лимита", initialMs: null, incrementMs: 0 },
+  { id: "1+0", label: "1+0", category: "Пуля", initialMs: 60_000, incrementMs: 0 },
+  { id: "3+0", label: "3+0", category: "Блиц", initialMs: 180_000, incrementMs: 0 },
+  { id: "3+2", label: "3+2", category: "Блиц", initialMs: 180_000, incrementMs: 2_000 },
+  { id: "5+0", label: "5+0", category: "Блиц", initialMs: 300_000, incrementMs: 0 },
+  { id: "10+0", label: "10+0", category: "Рапид", initialMs: 600_000, incrementMs: 0 },
+  { id: "15+10", label: "15+10", category: "Рапид", initialMs: 900_000, incrementMs: 10_000 },
 ] as const;
 
 export const TIME_CONTROL_IDS = TIME_CONTROLS.map((t) => t.id) as [TimeControlId, ...TimeControlId[]];

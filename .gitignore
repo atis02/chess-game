@@ -48,3 +48,4 @@ next-env.d.ts
 /playwright-report/
 
 /.claude/
+/.next-e2e/

@@ -21,7 +21,7 @@ export interface PendingMove {
   retrying: boolean;
 }
 
-const LIVE_POLL_MS = 20_000; // safety net even when Realtime is healthy
+const LIVE_POLL_MS = 8_000; // safety net even when Realtime is healthy
 const FALLBACK_POLL_MS = 2_000; // when Realtime is unavailable
 const MAX_SEND_ATTEMPTS = 10;
 
@@ -209,7 +209,7 @@ export function useGame(gameId: string, enabled: boolean) {
         }
         pendingRef.current = null;
         setPending(null);
-        toast.error("Your move could not be delivered. Please check your connection and play it again.");
+        toast.error("Не удалось отправить ход. Проверьте соединение и сделайте ход ещё раз.");
         void refresh();
       })();
       return true;

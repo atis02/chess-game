@@ -11,7 +11,7 @@ export function Logo({ className = "" }: { className?: string }) {
         {defaultPieces.wN({ svgStyle: { width: "100%", height: "100%" } })}
       </span>
       <span className="text-[1.05rem] text-foreground">
-        Private<span className="text-success">Chess</span>
+        Шахматы<span className="text-success">Вдвоём</span>
       </span>
     </span>
   );
@@ -21,17 +21,17 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border/60 bg-[#161512]/85 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4">
-        <Link href="/" aria-label="Home">
+        <Link href="/" aria-label="На главную">
           <Logo />
         </Link>
         <nav className="flex items-center gap-1 text-sm">
-          <Link href="/#create" className="flex items-center gap-1.5 rounded-md px-3 py-2 text-foreground/80 hover:bg-accent hover:text-foreground">
+          <Link href="/#create" aria-label="Новая партия" className="flex items-center gap-1.5 rounded-md px-3 py-2 text-foreground/80 hover:bg-accent hover:text-foreground">
             <Plus className="size-4" />
-            <span className="hidden sm:inline">New game</span>
+            <span className="hidden sm:inline">Новая партия</span>
           </Link>
-          <Link href="/history" className="flex items-center gap-1.5 rounded-md px-3 py-2 text-foreground/80 hover:bg-accent hover:text-foreground">
+          <Link href="/history" aria-label="История" className="flex items-center gap-1.5 rounded-md px-3 py-2 text-foreground/80 hover:bg-accent hover:text-foreground">
             <History className="size-4" />
-            <span className="hidden sm:inline">History</span>
+            <span className="hidden sm:inline">История</span>
           </Link>
         </nav>
       </div>

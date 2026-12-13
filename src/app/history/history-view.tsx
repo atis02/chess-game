@@ -17,20 +17,26 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
+function movesText(n: number) {
+  const m10 = n % 10, m100 = n % 100;
+  const word = m10 === 1 && m100 !== 11 ? "ход" : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? "хода" : "ходов";
+  return `${n} ${word}`;
+}
+
 function duration(g: HistoryGame) {
   if (!g.startedAt || !g.finishedAt) return "—";
   const s = Math.max(0, Math.round((Date.parse(g.finishedAt) - Date.parse(g.startedAt)) / 1000));
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
-  return h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`;
+  return h ? `${h} ч ${m} мин` : m ? `${m} мин ${s % 60} с` : `${s} с`;
 }
 
 function outcome(g: HistoryGame) {
-  if (g.status === "active") return <Badge>In progress</Badge>;
-  if (g.status === "waiting") return <Badge variant="warning">Waiting</Badge>;
-  if (g.status === "aborted") return <Badge variant="outline">Aborted</Badge>;
-  if (g.result === "1/2-1/2") return <Badge variant="secondary">Draw</Badge>;
-  return g.result === winFor(g.you) ? <Badge>Win</Badge> : <Badge variant="destructive">Loss</Badge>;
+  if (g.status === "active") return <Badge>Идёт</Badge>;
+  if (g.status === "waiting") return <Badge variant="warning">Ожидание</Badge>;
+  if (g.status === "aborted") return <Badge variant="outline">Прервана</Badge>;
+  if (g.result === "1/2-1/2") return <Badge variant="secondary">Ничья</Badge>;
+  return g.result === winFor(g.you) ? <Badge>Победа</Badge> : <Badge variant="destructive">Поражение</Badge>;
 }
 
 export function HistoryView() {
@@ -63,13 +69,13 @@ export function HistoryView() {
   function doImport() {
     const k = importKey.trim();
     if (!TOKEN_RE.test(k)) {
-      toast.error("That recovery key doesn't look right.");
+      toast.error("Ключ восстановления выглядит неверно.");
       return;
     }
     setProfileKey(k);
     setImportKey("");
     setData(null);
-    toast.success("Recovery key imported — loading your games.");
+    toast.success("Ключ импортирован — загружаем ваши партии.");
     setReloadCount((n) => n + 1);
   }
 
@@ -77,20 +83,20 @@ export function HistoryView() {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8">
-      <h1 className="text-3xl font-bold tracking-tight text-foreground">Your games</h1>
-      <p className="mt-1 text-muted-foreground">Saved permanently and linked to this browser&apos;s private identity.</p>
+      <h1 className="text-3xl font-bold tracking-tight text-foreground">Ваши партии</h1>
+      <p className="mt-1 text-muted-foreground">Сохраняются навсегда и привязаны к секретному ключу этого браузера.</p>
 
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
         {[
-          ["Games", stats?.total],
-          ["Wins", stats?.wins],
-          ["Losses", stats?.losses],
-          ["Draws", stats?.draws],
-          ["Win rate", stats ? `${stats.winRate}%` : undefined],
-        ].map(([label, value]) => (
-          <Card key={label as string} className="p-4">
+          ["games", "Партии", stats?.total],
+          ["wins", "Победы", stats?.wins],
+          ["losses", "Поражения", stats?.losses],
+          ["draws", "Ничьи", stats?.draws],
+          ["win-rate", "Процент побед", stats ? `${stats.winRate}%` : undefined],
+        ].map(([key, label, value]) => (
+          <Card key={key as string} className="p-4">
             <div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
-            <div className="mt-1 text-2xl font-bold text-foreground" data-testid={`stat-${String(label).toLowerCase().replace(" ", "-")}`}>
+            <div className="mt-1 text-2xl font-bold text-foreground" data-testid={`stat-${key}`}>
               {value ?? "—"}
             </div>
           </Card>
@@ -102,20 +108,20 @@ export function HistoryView() {
           <Card className="p-4 text-sm text-red-300">
             {error}{" "}
             <Button variant="link" onClick={() => load()}>
-              Retry
+              Повторить
             </Button>
           </Card>
         )}
         {!shown && !error && (
           <div className="flex items-center gap-2 py-10 text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" /> Loading history…
+            <Loader2 className="size-4 animate-spin" /> Загрузка истории…
           </div>
         )}
         {shown && shown.games.length === 0 && (
           <Card className="p-8 text-center">
-            <p className="text-muted-foreground">No games yet in this browser.</p>
+            <p className="text-muted-foreground">В этом браузере пока нет партий.</p>
             <Button asChild className="mt-4">
-              <Link href="/#create">Create a private game</Link>
+              <Link href="/#create">Создать частную партию</Link>
             </Button>
           </Card>
         )}
@@ -128,12 +134,12 @@ export function HistoryView() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   {outcome(g)}
-                  <span className="font-semibold text-foreground">vs {g.opponentName ?? "(no opponent yet)"}</span>
-                  <span className="text-sm text-muted-foreground">as {g.you === "w" ? "White" : "Black"}</span>
+                  <span className="font-semibold text-foreground">против {g.opponentName ?? "(соперника ещё нет)"}</span>
+                  <span className="text-sm text-muted-foreground">за {g.you === "w" ? "белых" : "чёрных"}</span>
                 </div>
                 <div className="mt-1 text-sm text-muted-foreground">
-                  {new Date(g.createdAt).toLocaleString()} · {tc.id === "unlimited" ? "Unlimited" : tc.label} ·{" "}
-                  {Math.ceil(g.plies / 2)} moves · {duration(g)}
+                  {new Date(g.createdAt).toLocaleString()} · {tc.id === "unlimited" ? "Без лимита" : tc.label} ·{" "}
+                  {movesText(Math.ceil(g.plies / 2))} · {duration(g)}
                 </div>
                 {g.termination && <div className="mt-0.5 text-xs text-muted-foreground">{terminationText(g)}</div>}
               </div>
@@ -141,13 +147,13 @@ export function HistoryView() {
                 {done ? (
                   <Button asChild size="sm" variant="secondary">
                     <Link href={`/game/${g.id}/analysis`}>
-                      <Microscope /> Review
+                      <Microscope /> Разбор
                     </Link>
                   </Button>
                 ) : (
                   <Button asChild size="sm">
                     <Link href={`/game/${g.id}`}>
-                      <Play /> Return to game
+                      <Play /> Продолжить
                     </Link>
                   </Button>
                 )}
@@ -155,8 +161,8 @@ export function HistoryView() {
                   <Button
                     size="sm"
                     variant="secondary"
-                    onClick={() => downloadText(pgnFilename(g.you === "w" ? "me" : g.opponentName, g.you === "b" ? "me" : g.opponentName, g.createdAt), g.pgn)}
-                    aria-label="Download PGN"
+                    onClick={() => downloadText(pgnFilename(g.you === "w" ? "ya" : g.opponentName, g.you === "b" ? "ya" : g.opponentName, g.createdAt), g.pgn)}
+                    aria-label="Скачать PGN"
                   >
                     <Download /> PGN
                   </Button>
@@ -170,11 +176,11 @@ export function HistoryView() {
       <Card className="mt-10">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <KeyRound className="size-4.5 text-success" /> Recovery key
+            <KeyRound className="size-4.5 text-success" /> Ключ восстановления
           </CardTitle>
           <CardDescription>
-            There are no accounts. Your history is linked to a secret key stored in this browser. Copy it to see your
-            games and resume them on another device, or if you clear your browser data. Keep it private.
+            Аккаунтов нет. Ваша история привязана к секретному ключу в этом браузере. Скопируйте его, чтобы видеть
+            партии и продолжать их на другом устройстве или после очистки браузера. Никому его не показывайте.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
@@ -184,14 +190,14 @@ export function HistoryView() {
                 {showKey ? key : "•".repeat(43)}
               </code>
               <Button variant="secondary" size="sm" onClick={() => setShowKey((s) => !s)}>
-                {showKey ? "Hide" : "Show"}
+                {showKey ? "Скрыть" : "Показать"}
               </Button>
-              <Button size="sm" onClick={() => void copyText(key, "Recovery key")}>
-                Copy
+              <Button size="sm" onClick={() => void copyText(key, "Ключ восстановления")}>
+                Копировать
               </Button>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">This browser has no identity yet — it is created with your first game.</p>
+            <p className="text-sm text-muted-foreground">У этого браузера ещё нет ключа — он создаётся вместе с первой партией.</p>
           )}
           <form
             className="flex gap-2"
@@ -200,9 +206,9 @@ export function HistoryView() {
               doImport();
             }}
           >
-            <Input placeholder="Paste a recovery key from another device" value={importKey} onChange={(e) => setImportKey(e.target.value)} />
+            <Input placeholder="Вставьте ключ восстановления с другого устройства" value={importKey} onChange={(e) => setImportKey(e.target.value)} />
             <Button type="submit" variant="secondary" disabled={!importKey.trim()}>
-              <Upload /> Import
+              <Upload /> Импорт
             </Button>
           </form>
         </CardContent>

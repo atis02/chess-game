@@ -21,7 +21,7 @@ export function ErrorScreen({ title, message, children }: { title: string; messa
       <div className="flex flex-wrap justify-center gap-2">
         {children}
         <Button asChild variant="secondary">
-          <Link href="/">Back to home</Link>
+          <Link href="/">На главную</Link>
         </Button>
       </div>
     </div>

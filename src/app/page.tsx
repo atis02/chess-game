@@ -2,28 +2,28 @@ import { HomeClient } from "./home-client";
 import { Link2, Lock, RefreshCw, Zap } from "lucide-react";
 
 const steps = [
-  { icon: Zap, title: "Create a game", text: "Pick a time control and your name. No account, no email, no password." },
-  { icon: Link2, title: "Send one link", text: "Copy the invitation link and send it to your friend in any messenger." },
-  { icon: RefreshCw, title: "Play in real time", text: "Moves appear instantly on both screens. Close the tab and come back any time." },
-  { icon: Lock, title: "Private by design", text: "Secret tokens guard every seat. Nobody else can take your place at the board." },
+  { icon: Zap, title: "Создайте партию", text: "Выберите контроль времени и имя. Без аккаунта, почты и пароля." },
+  { icon: Link2, title: "Отправьте ссылку", text: "Скопируйте приглашение и отправьте другу в любом мессенджере." },
+  { icon: RefreshCw, title: "Играйте вживую", text: "Ходы мгновенно появляются на обоих экранах. Можно закрыть вкладку и вернуться позже." },
+  { icon: Lock, title: "Только для вас двоих", text: "Каждое место защищено секретным ключом. Никто посторонний не займёт ваше место." },
 ];
 
 export default function HomePage() {
   return (
     <div className="mx-auto w-full max-w-7xl px-4 pb-16">
-      <section className="grid items-center gap-10 py-10 md:py-16 lg:grid-cols-[1.1fr_1fr]">
+      <section className="grid items-center gap-10 py-6 md:py-16 lg:grid-cols-[1.1fr_1fr]">
         <div className="animate-fade-in-up">
           <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-border bg-card/70 px-3 py-1 text-xs text-muted-foreground">
-            <span className="size-1.5 rounded-full bg-success" /> Free · No registration · Works worldwide
+            <span className="size-1.5 rounded-full bg-success" /> Бесплатно · Без регистрации · Работает в любой стране
           </p>
-          <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-            Chess with your friend,
+          <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
+            Шахматы с другом —
             <br />
-            <span className="text-success">one link away.</span>
+            <span className="text-success">одна ссылка.</span>
           </h1>
-          <p className="mt-5 max-w-xl text-lg text-muted-foreground">
-            Create a private game, share the invitation, and play a full game of chess in real time — with clocks,
-            draw offers, move history and permanent results.
+          <p className="mt-4 max-w-xl text-base sm:text-lg text-muted-foreground">
+            Создайте частную партию, отправьте приглашение и играйте в реальном времени — с часами, предложением ничьей,
+            историей ходов и сохранёнными результатами.
           </p>
           <ul className="mt-8 grid gap-4 sm:grid-cols-2">
             {steps.map(({ icon: Icon, title, text }) => (

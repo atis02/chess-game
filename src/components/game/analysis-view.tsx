@@ -8,6 +8,7 @@ import { Chess } from "chess.js";
 import { api, ApiError } from "@/lib/client/api";
 import { consumeResumeFragment, credentialFor } from "@/lib/client/identity";
 import { downloadText, pgnFilename } from "@/lib/client/browser";
+import { setPref, usePrefs } from "@/lib/client/prefs";
 import { parseUci, START_FEN, terminationText } from "@/lib/chess/rules";
 import { getTimeControl } from "@/lib/chess/time-control";
 import type { PlayerGameView } from "@/lib/game/types";
@@ -24,6 +25,7 @@ export function AnalysisView() {
   const [error, setError] = useState<ApiError | null>(null);
   const [ply, setPly] = useState(-1); // -1 = start position
   const [flipped, setFlipped] = useState(false);
+  const prefs = usePrefs();
 
   useEffect(() => {
     consumeResumeFragment(id);
@@ -67,19 +69,19 @@ export function AnalysisView() {
   if (error) {
     return (
       <ErrorScreen
-        title={error.status === 403 ? "Private game" : "Game not available"}
-        message={error.status === 403 ? "Only the two players can review this game." : error.message}
+        title={error.status === 403 ? "Частная партия" : "Партия недоступна"}
+        message={error.status === 403 ? "Разбор этой партии доступен только её участникам." : error.message}
       />
     );
   }
-  if (!view) return <FullPageSpinner label="Loading game…" />;
+  if (!view) return <FullPageSpinner label="Загрузка партии…" />;
 
   const { state, you } = view;
   if (state.status !== "finished" && state.status !== "aborted") {
     return (
-      <ErrorScreen title="Game still in progress" message="The review opens once the game is over.">
+      <ErrorScreen title="Партия ещё идёт" message="Разбор откроется после окончания партии.">
         <Button asChild>
-          <Link href={`/game/${id}`}>Back to the game</Link>
+          <Link href={`/game/${id}`}>Вернуться к партии</Link>
         </Button>
       </ErrorScreen>
     );
@@ -90,7 +92,7 @@ export function AnalysisView() {
   const orientation: "white" | "black" = (you === "w") !== flipped ? "white" : "black";
   const top = orientation === "white" ? "b" : "w";
   const bottom = top === "w" ? "b" : "w";
-  const nameOf = (c: "w" | "b") => (c === "w" ? state.white.name : state.black.name) ?? (c === "w" ? "White" : "Black");
+  const nameOf = (c: "w" | "b") => (c === "w" ? state.white.name : state.black.name) ?? (c === "w" ? "Белые" : "Чёрные");
   const tc = getTimeControl(state.timeControl.id);
 
   return (
@@ -106,36 +108,38 @@ export function AnalysisView() {
           orientation={orientation}
           playerColor={null}
           interactive={false}
+          view3d={prefs.board3d}
           lastMove={uci ? { from: uci.slice(0, 2), to: uci.slice(2, 4) } : null}
         />
         <div className="flex items-center justify-between px-2">
           <span className="font-semibold">{nameOf(bottom)}</span>
           <CapturedPieces fen={fen} color={bottom} />
         </div>
-        <div className="mt-1 grid grid-cols-5 gap-2">
-          <Button variant="secondary" onClick={() => go(-1)} aria-label="First move"><ChevronFirst /></Button>
-          <Button variant="secondary" onClick={() => go(ply - 1)} aria-label="Previous move"><ChevronLeft /></Button>
-          <Button variant="secondary" onClick={() => go(ply + 1)} aria-label="Next move"><ChevronRight /></Button>
-          <Button variant="secondary" onClick={() => go(total - 1)} aria-label="Last move"><ChevronLast /></Button>
-          <Button variant="secondary" onClick={() => setFlipped((f) => !f)} aria-label="Flip board"><RotateCcw /></Button>
+        <div className="mt-1 grid grid-cols-6 gap-2">
+          <Button variant="secondary" onClick={() => go(-1)} aria-label="В начало"><ChevronFirst /></Button>
+          <Button variant="secondary" onClick={() => go(ply - 1)} aria-label="Предыдущий ход"><ChevronLeft /></Button>
+          <Button variant="secondary" onClick={() => go(ply + 1)} aria-label="Следующий ход"><ChevronRight /></Button>
+          <Button variant="secondary" onClick={() => go(total - 1)} aria-label="В конец"><ChevronLast /></Button>
+          <Button variant="secondary" onClick={() => setFlipped((f) => !f)} aria-label="Перевернуть доску"><RotateCcw /></Button>
+          <Button variant="secondary" onClick={() => setPref("board3d", !prefs.board3d)} aria-label="2D / 3D">{prefs.board3d ? "2D" : "3D"}</Button>
         </div>
       </section>
 
       <aside className="flex min-w-0 flex-col gap-3">
         <div className="rounded-xl border border-border/70 bg-card p-4">
-          <div className="text-xs uppercase tracking-wide text-muted-foreground">Game review</div>
+          <div className="text-xs uppercase tracking-wide text-muted-foreground">Разбор партии</div>
           <div className="mt-1 text-lg font-semibold text-foreground">
-            {nameOf("w")} vs {nameOf("b")}
+            {nameOf("w")} — {nameOf("b")}
           </div>
           <div className="mt-1 text-sm text-muted-foreground">
             {terminationText(state)} {state.result && <b className="ml-1 font-mono text-foreground">{state.result.replace(/1\/2/g, "½")}</b>}
           </div>
           <div className="mt-1 text-xs text-muted-foreground">
-            {tc.id === "unlimited" ? "Unlimited" : `${tc.label} ${tc.category}`} · {new Date(state.createdAt).toLocaleString()}
+            {tc.id === "unlimited" ? "Без лимита" : `${tc.label} · ${tc.category}`} · {new Date(state.createdAt).toLocaleString()}
           </div>
         </div>
         <div className="rounded-xl border border-border/70 bg-card">
-          <div className="px-4 py-2.5 text-sm font-semibold">Moves</div>
+          <div className="px-4 py-2.5 text-sm font-semibold">Ходы</div>
           <MoveList
             moves={state.moves}
             activePly={ply}
@@ -148,15 +152,15 @@ export function AnalysisView() {
             variant="secondary"
             onClick={() => downloadText(pgnFilename(state.white.name, state.black.name, state.createdAt), state.pgn)}
           >
-            <Download /> Download PGN
+            <Download /> Скачать PGN
           </Button>
           <Button asChild variant="secondary">
             <Link href={`/game/${id}`}>
-              <ArrowLeft /> Back to game
+              <ArrowLeft /> К партии
             </Link>
           </Button>
         </div>
-        <p className="px-1 text-xs text-muted-foreground">Tip: use ← → arrow keys to step through moves.</p>
+        <p className="px-1 text-xs text-muted-foreground">Подсказка: листайте ходы стрелками ← → на клавиатуре.</p>
       </aside>
     </div>
   );

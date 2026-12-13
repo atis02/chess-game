@@ -41,7 +41,7 @@ async function request<T>(path: string, init: RequestInit & { token?: string | n
       signal: AbortSignal.timeout(init.timeoutMs ?? 12_000),
     });
   } catch {
-    throw new ApiError("network", "Can't reach the server. Check your internet connection.", 0);
+    throw new ApiError("network", "Нет связи с сервером. Проверьте подключение к интернету.", 0);
   }
   let body: unknown = null;
   try {
@@ -53,7 +53,7 @@ async function request<T>(path: string, init: RequestInit & { token?: string | n
     const err = (body as ApiErrorBody | null)?.error;
     throw new ApiError(
       err?.code ?? "http_" + res.status,
-      err?.message ?? `The server answered with an error (${res.status}).`,
+      err?.message ?? `Сервер ответил ошибкой (${res.status}).`,
       res.status,
       (body as ApiErrorBody | null)?.state,
     );

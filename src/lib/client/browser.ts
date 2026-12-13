@@ -2,10 +2,10 @@
 
 import { toast } from "sonner";
 
-export async function copyText(text: string, what = "Link") {
+export async function copyText(text: string, what = "Ссылка") {
   try {
     await navigator.clipboard.writeText(text);
-    toast.success(`${what} copied to clipboard`);
+    toast.success(`Скопировано: ${what.toLowerCase()}`);
   } catch {
     // Fallback for older browsers / insecure contexts.
     const ta = document.createElement("textarea");
@@ -16,9 +16,9 @@ export async function copyText(text: string, what = "Link") {
     ta.select();
     try {
       document.execCommand("copy");
-      toast.success(`${what} copied to clipboard`);
+      toast.success(`Скопировано: ${what.toLowerCase()}`);
     } catch {
-      toast.error("Could not copy automatically — please copy it manually.");
+      toast.error("Не удалось скопировать автоматически — скопируйте вручную.");
     }
     ta.remove();
   }
@@ -37,6 +37,6 @@ export function downloadText(filename: string, text: string, type = "application
 }
 
 export function pgnFilename(white: string | null, black: string | null, iso: string) {
-  const safe = (s: string | null) => (s ?? "player").replace(/[^\p{L}\p{N}_-]+/gu, "_").slice(0, 20);
+  const safe = (s: string | null) => (s ?? "igrok").replace(/[^\p{L}\p{N}_-]+/gu, "_").slice(0, 20);
   return `${safe(white)}_vs_${safe(black)}_${iso.slice(0, 10)}.pgn`;
 }

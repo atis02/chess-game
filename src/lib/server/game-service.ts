@@ -76,7 +76,7 @@ export function createGameService({ repo, broadcaster, now = Date.now }: Service
     if (!clientKey) return;
     const policy = RATE_LIMITS[kind];
     const ok = await repo.hitRateLimit(`${kind}:${clientKey}`, policy.limit, policy.windowSeconds);
-    if (!ok) throw new GameError("rate_limited", "Too many requests. Please wait a moment and try again.", 429);
+    if (!ok) throw new GameError("rate_limited", "Слишком много запросов. Подождите немного и попробуйте снова.", 429);
   }
 
   async function resolveProfile(
@@ -111,10 +111,10 @@ export function createGameService({ repo, broadcaster, now = Date.now }: Service
 
   async function requirePlayer(gameId: string, token: string | null | undefined) {
     const row = await repo.getGame(gameId);
-    if (!row) throw new GameError("not_found", "This game does not exist or is no longer available.", 404);
+    if (!row) throw new GameError("not_found", "Эта партия не существует или больше недоступна.", 404);
     const color = await authenticate(row, token);
     if (!color) {
-      throw new GameError("forbidden", "You are not a player in this game. Use your invitation or recovery link.", 403);
+      throw new GameError("forbidden", "Вы не участник этой партии. Откройте ссылку-приглашение или свою личную ссылку.", 403);
     }
     return { row, color };
   }
@@ -135,8 +135,8 @@ export function createGameService({ repo, broadcaster, now = Date.now }: Service
   function pgnFor(row: GameRow, sans: string[], end?: GameEnd | null): string {
     return buildPgn(
       {
-        white: row.white_player_name ?? "White",
-        black: row.black_player_name ?? "Black",
+        white: row.white_player_name ?? "Белые",
+        black: row.black_player_name ?? "Чёрные",
         date: new Date(row.created_at),
         result: end ? end.result : row.result,
         termination: end ? end.termination : row.termination,
@@ -275,17 +275,17 @@ export function createGameService({ repo, broadcaster, now = Date.now }: Service
   ): Promise<{ row: GameRow; color: Color; seatToken: string | null }> {
     for (let attempt = 0; attempt < MAX_COMMIT_ATTEMPTS; attempt++) {
       const row = await repo.getGame(gameId);
-      if (!row) throw new GameError("not_found", "This game does not exist or is no longer available.", 404);
+      if (!row) throw new GameError("not_found", "Эта партия не существует или больше недоступна.", 404);
       // Same browser identity already holds a seat here: just hand it back.
       if (row.white_profile_id === profile.id) return { row, color: "w", seatToken: null };
       if (row.black_profile_id === profile.id) return { row, color: "b", seatToken: null };
       if (row.status === "finished" || row.status === "aborted") {
-        throw new GameError("game_over", "This game has already finished.", 410);
+        throw new GameError("game_over", "Эта партия уже завершена.", 410);
       }
       const color = pickSeat(row);
       const seatHashCol = color === "w" ? "white_player_token_hash" : "black_player_token_hash";
       if (row[seatHashCol] !== null) {
-        throw new GameError("room_full", "Both seats in this game are already taken.", 409);
+        throw new GameError("room_full", "Оба места в этой партии уже заняты.", 409);
       }
       const seatToken = generateToken();
       const otherJoined = color === "w" ? row.black_player_token_hash !== null : row.white_player_token_hash !== null;
@@ -303,7 +303,7 @@ export function createGameService({ repo, broadcaster, now = Date.now }: Service
       const updated = await repo.commit(row.id, row.version, patch);
       if (updated) return { row: updated, color, seatToken };
     }
-    throw new GameError("conflict", "The game was busy. Please try again.", 409);
+    throw new GameError("conflict", "Сервер был занят. Попробуйте ещё раз.", 409);
   }
 
   // ------------------------------------------------------------ operations
@@ -338,7 +338,7 @@ export function createGameService({ repo, broadcaster, now = Date.now }: Service
     await rateLimit("read", clientKey);
     const row = await repo.getGame(gameId);
     if (!row || !TOKEN_PATTERN.test(inviteToken) || !hashesEqual(hashToken(inviteToken), row.invite_token_hash)) {
-      throw new GameError("invalid_invite", "This invitation link is invalid or has expired.", 404);
+      throw new GameError("invalid_invite", "Ссылка-приглашение недействительна или устарела.", 404);
     }
     const hostColor = row.host_color;
     const hostName = hostColor === "w" ? row.white_player_name : row.black_player_name;
@@ -367,7 +367,7 @@ export function createGameService({ repo, broadcaster, now = Date.now }: Service
       !TOKEN_PATTERN.test(input.inviteToken) ||
       !hashesEqual(hashToken(input.inviteToken), existing.invite_token_hash)
     ) {
-      throw new GameError("invalid_invite", "This invitation link is invalid or has expired.", 404);
+      throw new GameError("invalid_invite", "Ссылка-приглашение недействительна или устарела.", 404);
     }
     const { profile, profileKey } = await resolveProfile(input.profileKey, input.name);
     // The invitation only ever grants the guest seat — never the host's.
@@ -419,26 +419,26 @@ export function createGameService({ repo, broadcaster, now = Date.now }: Service
       const stateNow = () => toPublicState(row, moves, game, at);
 
       if (row.status === "waiting") {
-        throw new GameError("not_started", "Waiting for your opponent to join.", 409, stateNow());
+        throw new GameError("not_started", "Ждём, пока соперник присоединится.", 409, stateNow());
       }
       if (row.status !== "active") {
-        throw new GameError("game_over", "This game has already finished.", 409, stateNow());
+        throw new GameError("game_over", "Эта партия уже завершена.", 409, stateNow());
       }
       const settled = await settleTimeout(row, moves, game, at);
       if (settled) {
         const v = await view(settled, moves, color, game);
         await publish(v.state, settled);
-        throw new GameError("time_out", "Time ran out.", 409, v.state);
+        throw new GameError("time_out", "Время вышло.", 409, v.state);
       }
       if (row.current_turn !== color) {
-        throw new GameError("not_your_turn", "It is not your turn.", 409, stateNow());
+        throw new GameError("not_your_turn", "Сейчас не ваш ход.", 409, stateNow());
       }
       if (input.expectedPly !== row.ply_count) {
-        throw new GameError("stale_state", "The board was out of date and has been refreshed.", 409, stateNow());
+        throw new GameError("stale_state", "Позиция устарела и была обновлена.", 409, stateNow());
       }
 
       const move = advance(game, { from: input.from, to: input.to, promotion: input.promotion });
-      if (!move) throw new GameError("illegal_move", "That move is not legal.", 400, stateNow());
+      if (!move) throw new GameError("illegal_move", "Такой ход невозможен.", 400, stateNow());
 
       const end = automaticEnd(game.chess, game.repetitions);
       const ply = row.ply_count + 1;
@@ -497,7 +497,7 @@ export function createGameService({ repo, broadcaster, now = Date.now }: Service
       await publish(v.state, updated);
       return { ...v, duplicate: false };
     }
-    throw new GameError("conflict", "The game was busy. Please try again.", 409);
+    throw new GameError("conflict", "Сервер был занят. Попробуйте ещё раз.", 409);
   }
 
   async function performAction(input: {
@@ -523,18 +523,18 @@ export function createGameService({ repo, broadcaster, now = Date.now }: Service
         const v = await view(settled, moves, color, game);
         await publish(v.state, settled);
         if (input.action === "claim_timeout") return v;
-        throw new GameError("time_out", "Time ran out.", 409, v.state);
+        throw new GameError("time_out", "Время вышло.", 409, v.state);
       }
       let patch: GamePatch | null = null;
       const isActive = row.status === "active";
 
       switch (input.action) {
         case "resign":
-          if (!isActive) fail("not_active", "You can only resign an active game.");
+          if (!isActive) fail("not_active", "Сдаться можно только в идущей партии.");
           patch = finishPatch(row, { result: winFor(them), termination: "resignation" }, at, undefined, moves);
           break;
         case "offer_draw":
-          if (!isActive) fail("not_active", "You can only offer a draw in an active game.");
+          if (!isActive) fail("not_active", "Предложить ничью можно только в идущей партии.");
           if (row.draw_offer_by === them) {
             patch = finishPatch(row, { result: "1/2-1/2", termination: "agreement" }, at, undefined, moves);
           } else if (row.draw_offer_by === color) {
@@ -544,17 +544,17 @@ export function createGameService({ repo, broadcaster, now = Date.now }: Service
           }
           break;
         case "accept_draw":
-          if (!isActive || row.draw_offer_by !== them) fail("no_draw_offer", "There is no draw offer to accept.");
+          if (!isActive || row.draw_offer_by !== them) fail("no_draw_offer", "Нет предложения ничьей, которое можно принять.");
           patch = finishPatch(row, { result: "1/2-1/2", termination: "agreement" }, at, undefined, moves);
           break;
         case "decline_draw":
-          if (!isActive || row.draw_offer_by !== them) fail("no_draw_offer", "There is no draw offer to decline.");
+          if (!isActive || row.draw_offer_by !== them) fail("no_draw_offer", "Нет предложения ничьей, которое можно отклонить.");
           patch = { draw_offer_by: null };
           break;
         case "claim_draw": {
-          if (!isActive) fail("not_active", "The game is not active.");
+          if (!isActive) fail("not_active", "Партия не идёт.");
           const claim = claimableDraw(game.chess, game.repetitions);
-          if (!claim) fail("no_claim", "A draw cannot be claimed in this position.");
+          if (!claim) fail("no_claim", "В этой позиции нельзя потребовать ничью.");
           patch = finishPatch(row, { result: "1/2-1/2", termination: claim! }, at, undefined, moves);
           break;
         }
@@ -563,7 +563,7 @@ export function createGameService({ repo, broadcaster, now = Date.now }: Service
           return view(row, moves, color, game);
         case "abort":
           if (!(row.status === "waiting" || (isActive && row.ply_count < 2))) {
-            fail("cannot_abort", "A game can only be aborted before both players have moved.");
+            fail("cannot_abort", "Прервать партию можно только до того, как оба игрока сделали ход.");
           }
           patch = finishPatch(row, { result: null, termination: "aborted" }, at, undefined, moves);
           break;
@@ -575,7 +575,7 @@ export function createGameService({ repo, broadcaster, now = Date.now }: Service
       await publish(v.state, updated);
       return v;
     }
-    throw new GameError("conflict", "The game was busy. Please try again.", 409);
+    throw new GameError("conflict", "Сервер был занят. Попробуйте ещё раз.", 409);
   }
 
   /**
@@ -587,12 +587,12 @@ export function createGameService({ repo, broadcaster, now = Date.now }: Service
     for (let attempt = 0; attempt < MAX_COMMIT_ATTEMPTS; attempt++) {
       const { row, color } = await requirePlayer(input.gameId, input.token);
       if (row.status !== "finished" && row.status !== "aborted") {
-        throw new GameError("not_finished", "A rematch is only possible after the game ends.", 409);
+        throw new GameError("not_finished", "Реванш возможен только после окончания партии.", 409);
       }
       const myProfileId = color === "w" ? row.white_profile_id : row.black_profile_id;
-      const myName = (color === "w" ? row.white_player_name : row.black_player_name) ?? "Player";
+      const myName = (color === "w" ? row.white_player_name : row.black_player_name) ?? "Игрок";
       const profile = myProfileId ? await repo.getProfile(myProfileId) : null;
-      if (!profile) throw new GameError("forbidden", "Your player identity could not be found.", 403);
+      if (!profile) throw new GameError("forbidden", "Ваш профиль игрока не найден.", 403);
       const myNewColor = opposite(color);
 
       if (row.rematch_game_id) {
@@ -640,7 +640,7 @@ export function createGameService({ repo, broadcaster, now = Date.now }: Service
       await publish(toPublicState(linked, moves, analyze(moves), now()), linked);
       return { gameId: created.id, color: myNewColor, seatToken };
     }
-    throw new GameError("conflict", "The game was busy. Please try again.", 409);
+    throw new GameError("conflict", "Сервер был занят. Попробуйте ещё раз.", 409);
   }
 
   async function history(profileKey: string, clientKey: string | null): Promise<{ games: HistoryGame[]; stats: HistoryStats }> {

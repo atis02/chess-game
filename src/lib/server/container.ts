@@ -40,7 +40,7 @@ export function getService(): GameService {
 
   if (!url || !serviceKey) {
     throw new ConfigError(
-      "The server is not configured: set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.",
+      "Сервер не настроен: задайте NEXT_PUBLIC_SUPABASE_URL и SUPABASE_SERVICE_ROLE_KEY.",
     );
   }
 
