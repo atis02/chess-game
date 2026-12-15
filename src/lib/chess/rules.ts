@@ -199,9 +199,10 @@ export interface ClockAfterMove {
 }
 
 /**
- * Apply a move by `mover` at `now`. The clock starts with the first move:
- * White's first move costs no time, after which time is deducted on every move
- * and the increment is added to the mover.
+ * Apply a move by `mover` at `now`. Like lichess, the first move of each side is
+ * free: nothing runs after White's first move, the clock starts once Black has
+ * answered (White's time then runs), and from there time is deducted on every
+ * move and the increment is added to the mover.
  */
 export function clockAfterMove(
   clock: ClockState,
@@ -210,7 +211,7 @@ export function clockAfterMove(
   incrementMs: number,
 ): ClockAfterMove {
   if (clock.turnStartedAt === null) {
-    return { clock: { ...clock, turnStartedAt: now }, flagged: false };
+    return { clock: { ...clock, turnStartedAt: mover === "w" ? null : now }, flagged: false };
   }
   const left = remainingMs(clock, mover, mover, now);
   if (left <= 0) {

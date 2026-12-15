@@ -167,7 +167,7 @@ export function AccountView() {
             <Mail className="size-5 text-success" /> Вход и регистрация по почте
           </CardTitle>
           <CardDescription>
-            Без пароля: мы пришлём письмо со ссылкой для входа. Если аккаунта ещё нет, он создастся автоматически, и к нему
+            Без пароля: мы пришлём на почту код для входа. Если аккаунта ещё нет, он создастся автоматически, и к нему
             привяжутся все партии этого браузера.
           </CardDescription>
         </CardHeader>
@@ -186,7 +186,7 @@ export function AccountView() {
                 data-testid="email-input"
               />
               <Button type="submit" disabled={busy}>
-                {busy && !sentTo ? <Loader2 className="animate-spin" /> : <Mail />} Получить письмо
+                {busy && !sentTo ? <Loader2 className="animate-spin" /> : <Mail />} Получить код
               </Button>
             </div>
           </form>
@@ -194,11 +194,11 @@ export function AccountView() {
           {sentTo && (
             <div className="grid gap-3 rounded-lg border border-border/70 bg-black/15 p-4 text-sm">
               <p>
-                Письмо отправлено на <b>{sentTo}</b>. Откройте его и нажмите ссылку — вы войдёте автоматически (можно
-                открыть и на другом устройстве: тогда войдёт то устройство).
+                Код отправлен на <b>{sentTo}</b>. Введите его ниже. Письма нет — загляните в «Спам» или отправьте код
+                ещё раз через минуту.
               </p>
               <form onSubmit={verify} className="grid gap-2">
-                <Label htmlFor="code">Или введите код из письма, если он там есть</Label>
+                <Label htmlFor="code">Код из письма</Label>
                 <div className="flex gap-2">
                   <Input
                     id="code"
@@ -206,8 +206,10 @@ export function AccountView() {
                     autoComplete="one-time-code"
                     placeholder="123456"
                     maxLength={8}
+                    autoFocus
                     value={code}
                     onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                    data-testid="code-input"
                   />
                   <Button type="submit" variant="secondary" disabled={busy}>
                     Войти

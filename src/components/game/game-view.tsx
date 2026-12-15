@@ -55,6 +55,8 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { ErrorScreen, FullPageSpinner } from "./states";
+import { IncomingCallBanner, VideoCallButton, VideoCallWindow } from "./video-call";
+import { useVideoCall } from "@/hooks/use-video-call";
 
 const colorName = (c: Color) => (c === "w" ? "белыми" : "чёрными");
 
@@ -68,6 +70,10 @@ export function GameView({ gameId, onForbidden }: { gameId: string; onForbidden:
   }, [g.error, onForbidden]);
 
   useGameFeedback(g.view?.state ?? null, g.view?.you ?? null, g.pending, prefs.sound);
+
+  // Video call: available once both players are seated.
+  const seated = !!g.view && g.view.state.white.joined && g.view.state.black.joined;
+  const call = useVideoCall({ gameId, channel: g.view?.channel, you: g.view?.you, enabled: seated });
 
   if (g.error && g.error.status !== 403) {
     return (
@@ -92,6 +98,7 @@ export function GameView({ gameId, onForbidden }: { gameId: string; onForbidden:
   const bottom: Color = orientation === "white" ? "w" : "b";
   const top = opposite(bottom);
   const interactive = state.status === "active" && !g.pending;
+  const opponentName = (you === "w" ? state.black.name : state.white.name) || "Соперник";
 
   const playerBar = (color: Color, position: "top" | "bottom") => (
     <PlayerBar
@@ -137,11 +144,13 @@ export function GameView({ gameId, onForbidden }: { gameId: string; onForbidden:
         {playerBar(bottom, "bottom")}
         <MoveStrip moves={state.moves} pendingSan={g.pending?.san ?? null} className="lg:hidden" />
         <StatusLine state={state} you={you} fen={fen} pending={!!g.pending} retrying={!!g.pending?.retrying} />
+        {seated && <VideoCallButton call={call} className="lg:hidden" />}
         <div className="lg:hidden">{controls}</div>
       </section>
 
       {/* RIGHT (below the board on phones): info, moves, controls */}
       <aside className="flex min-w-0 flex-col gap-3">
+        {seated && <VideoCallButton call={call} className="max-lg:hidden" />}
         <InfoPanel state={state} conn={g.conn} you={you} className="max-lg:order-5" />
         {state.status === "waiting" && <WaitingPanel state={state} gameId={gameId} you={you} />}
         <GameOverPanel state={state} you={you} gameId={gameId} />
@@ -150,6 +159,8 @@ export function GameView({ gameId, onForbidden }: { gameId: string; onForbidden:
         <div className="max-lg:hidden">{controls}</div>
         <SharePanel gameId={gameId} you={you} status={state.status} className="max-lg:order-6" />
       </aside>
+      <IncomingCallBanner call={call} name={opponentName} />
+      <VideoCallWindow call={call} name={opponentName} />
     </div>
   );
 }

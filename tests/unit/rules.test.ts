@@ -177,9 +177,11 @@ describe("clocks", () => {
   const tc = getTimeControl("3+2");
   const start = { whiteMs: tc.initialMs!, blackMs: tc.initialMs!, turnStartedAt: null };
 
-  it("starts with the first move without charging White", () => {
-    const r = clockAfterMove(start, "w", 1_000_000, tc.incrementMs);
-    expect(r.clock).toEqual({ whiteMs: 180_000, blackMs: 180_000, turnStartedAt: 1_000_000 });
+  it("both first moves are free: the clock starts after Black's first move", () => {
+    const w = clockAfterMove(start, "w", 1_000_000, tc.incrementMs);
+    expect(w.clock).toEqual({ whiteMs: 180_000, blackMs: 180_000, turnStartedAt: null });
+    const b = clockAfterMove(w.clock, "b", 1_060_000, tc.incrementMs);
+    expect(b.clock).toEqual({ whiteMs: 180_000, blackMs: 180_000, turnStartedAt: 1_060_000 });
   });
 
   it("deducts thinking time and adds the increment", () => {

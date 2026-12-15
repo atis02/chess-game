@@ -107,6 +107,8 @@ export const api = {
       body: JSON.stringify({ profileKey, name: name || null }),
       bearer: accessToken,
     }),
+  getRtcConfig: (gameId: string, token: string | null) =>
+    request<{ iceServers: RTCIceServer[] }>(`/api/games/${gameId}/rtc`, { token, timeoutMs: 10_000 }),
   getCoach: (gameId: string, token: string | null) =>
     request<{ report: StoredCoachReport | null; available: boolean }>(`/api/games/${gameId}/coach`, { token }),
   requestCoach: (gameId: string, token: string | null, evals: { e: number; b: string | null }[]) =>

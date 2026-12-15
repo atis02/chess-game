@@ -339,49 +339,59 @@ describe("resignation and draws", () => {
 });
 
 describe("clocks", () => {
-  it("clock starts on the first move, switches, and applies increment", async () => {
+  it("clock starts after both first moves, switches, and applies increment", async () => {
     const { id, white, black } = await startGame(ctx, "3+2");
     ctx.advance(30_000); // thinking before the first move is free
     const a = await mv(id, white, "e2e4", 0);
-    expect(a.state.clock).toMatchObject({ whiteMs: 180_000, blackMs: 180_000 });
-    ctx.advance(10_000);
+    expect(a.state.clock).toMatchObject({ whiteMs: 180_000, blackMs: 180_000, turnStartedAt: null });
+    ctx.advance(10_000); // Black's first move is free too
     const b = await mv(id, black, "e7e5", 1);
-    expect(b.state.clock!.blackMs).toBe(180_000 - 10_000 + 2_000);
+    expect(b.state.clock).toMatchObject({ whiteMs: 180_000, blackMs: 180_000, turnStartedAt: ctx.now() });
     ctx.advance(5_000);
     const c = await mv(id, white, "g1f3", 2);
     expect(c.state.clock!.whiteMs).toBe(180_000 - 5_000 + 2_000);
     expect(c.state.clock!.turnStartedAt).toBe(ctx.now());
+    ctx.advance(7_000);
+    const d = await mv(id, black, "b8c6", 3);
+    expect(d.state.clock!.blackMs).toBe(180_000 - 7_000 + 2_000);
   });
 
   it("flag fall: a move after time expires loses on time", async () => {
     const { id, white, black } = await startGame(ctx, "1+0");
     await mv(id, white, "e2e4", 0);
+    await mv(id, black, "e7e5", 1);
     ctx.advance(61_000);
-    const err = await expectError(mv(id, black, "e7e5", 1), "time_out");
-    expect(err.state).toMatchObject({ status: "finished", result: "1-0", termination: "timeout" });
-    expect(err.state!.clock!.blackMs).toBe(0);
+    const err = await expectError(mv(id, white, "g1f3", 2), "time_out");
+    expect(err.state).toMatchObject({ status: "finished", result: "0-1", termination: "timeout" });
+    expect(err.state!.clock!.whiteMs).toBe(0);
   });
 
   it("claim_timeout ends the game; early claims are ignored", async () => {
     const { id, white, black } = await startGame(ctx, "1+0");
     await mv(id, white, "e2e4", 0);
+    ctx.advance(120_000);
+    // No clock runs until both sides have made their first move.
+    const free = await ctx.service.performAction({ gameId: id, token: white, action: "claim_timeout", clientKey: null });
+    expect(free.state.status).toBe("active");
+    await mv(id, black, "e7e5", 1);
     ctx.advance(30_000);
-    const early = await ctx.service.performAction({ gameId: id, token: white, action: "claim_timeout", clientKey: null });
+    const early = await ctx.service.performAction({ gameId: id, token: black, action: "claim_timeout", clientKey: null });
     expect(early.state.status).toBe("active");
     ctx.advance(31_000);
-    const v = await ctx.service.performAction({ gameId: id, token: white, action: "claim_timeout", clientKey: null });
+    const v = await ctx.service.performAction({ gameId: id, token: black, action: "claim_timeout", clientKey: null });
     expect(v.state.termination).toBe("timeout");
     // Both clients may claim at the same time: the second just sees the result.
-    const again = await ctx.service.performAction({ gameId: id, token: black, action: "claim_timeout", clientKey: null });
-    expect(again.state.result).toBe("1-0");
+    const again = await ctx.service.performAction({ gameId: id, token: white, action: "claim_timeout", clientKey: null });
+    expect(again.state.result).toBe("0-1");
   });
 
   it("reading the game also settles an expired clock", async () => {
-    const { id, white } = await startGame(ctx, "1+0");
+    const { id, white, black } = await startGame(ctx, "1+0");
     await mv(id, white, "e2e4", 0);
+    await mv(id, black, "e7e5", 1);
     ctx.advance(120_000);
     const v = await ctx.service.getGame(id, white, null);
-    expect(v.state.termination).toBe("timeout");
+    expect(v.state).toMatchObject({ termination: "timeout", result: "0-1" });
   });
 });
 

@@ -1,3 +1,4 @@
+import { iceServersFromEnv } from "./rtc";
 import {
   advance,
   automaticEnd,
@@ -817,6 +818,12 @@ export function createGameService({ repo, broadcaster, now = Date.now, auth = nu
     return report ? { gameId: row.game_id, color: row.color, report, model: row.model, createdAt: row.created_at } : null;
   }
 
+  async function getRtcConfig(gameId: string, token: string | null, clientKey: string | null) {
+    await rateLimit("read", clientKey);
+    await requirePlayer(gameId, token);
+    return { iceServers: iceServersFromEnv() };
+  }
+
   async function getCoachReport(gameId: string, token: string | null, clientKey: string | null) {
     await rateLimit("read", clientKey);
     const { row, color } = await requirePlayer(gameId, token);
@@ -906,6 +913,7 @@ export function createGameService({ repo, broadcaster, now = Date.now, auth = nu
     linkAccount,
     getCoachReport,
     coachReview,
+    getRtcConfig,
   };
 }
 

@@ -158,3 +158,11 @@ src/components/               board, clocks, move list, game screens, shadcn-sty
 supabase/migrations/          SQL schema, RLS, atomic functions
 tests/                        Vitest unit/integration + Playwright e2e
 ```
+
+## Video call
+
+During a game both players can turn on camera and microphone ("Видеосвязь с соперником"). The call is peer-to-peer WebRTC: audio and video go directly between the two browsers; only the connection set-up messages travel over the game's secret Supabase Realtime channel. It needs Supabase Realtime (not available on the in-memory backend) and HTTPS (or localhost).
+
+Public STUN servers are used by default. If both players are on strict mobile networks the direct connection can fail; then add a TURN relay with `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL` (server-side; handed only to the two seated players).
+
+Clocks: like lichess, neither clock runs until both sides have made their first move.
